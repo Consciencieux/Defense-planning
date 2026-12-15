@@ -24,7 +24,11 @@ Atlas::Atlas(Store &store) : db(store) {
     setMinimumSize(420, 340);
 }
 
-void Atlas::fit() { fitInView(sceneRect(), Qt::KeepAspectRatio); }
+void Atlas::fit() {
+    fitInView(sceneRect(), Qt::KeepAspectRatio);
+    minimumScale = transform().m11();
+    if (viewChanged) viewChanged();
+}
 
 void Atlas::resizeEvent(QResizeEvent *event) {
     QGraphicsView::resizeEvent(event);
@@ -32,10 +36,16 @@ void Atlas::resizeEvent(QResizeEvent *event) {
 }
 
 void Atlas::zoom(double factor) {
-    if (factor < 1 && transform().m11() * factor < qMin(width() / 920., height() / 610.))
+    if (minimumScale <= 0) fit();
+    if (factor < 1 && transform().m11() * factor <= minimumScale + 1e-6)
         fit();
     else if (factor < 1 || transform().m11() < 4)
         scale(factor, factor);
+    if (viewChanged) viewChanged();
+}
+
+bool Atlas::atMinimumZoom() const {
+    return minimumScale > 0 && transform().m11() <= minimumScale + 1e-6;
 }
 
 void Atlas::setLayoutEditing(bool editing) {
@@ -98,10 +108,12 @@ void Atlas::contextMenuEvent(QContextMenuEvent *event) {
     if (layoutEditing || !context) return;
     auto point = mapToScene(event->pos());
     int node = hit(point);
+    markedNode = node;
     markedRoad = node < 0 ? roadAt(point) : -1;
     viewport()->update();
     context(node, markedRoad, point, event->globalPos());
     markedRoad = -1;
+    markedNode = -1;
     viewport()->update();
 }
 
@@ -201,7 +213,7 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
                 std::find(active.begin(), active.end(), i) != active.end();
             if (selected != pass) continue;
             auto road = db.graph.roads[i];
-            if (selected) {
+            if (selected && markedRoad < 0) {
                 routeNodes.insert(road.a);
                 routeNodes.insert(road.b);
             }
@@ -251,7 +263,7 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
             fill = blue;
             text = Qt::white;
         }
-        if (source == i || (markedRoad >= 0 && routeNodes.contains(i))) {
+        if (source == i || markedNode == i) {
             border = route;
             fill = route;
             text = Qt::white;

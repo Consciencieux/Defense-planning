@@ -29,7 +29,6 @@ Window::Window(Store &store, QWidget *parent) : QDialog(parent), db(store) {
         addPage("研究员管理", new ManagementPage(db, Users));
         addPage("使用日志", new ManagementPage(db, Logs));
     } else {
-        navLayout->addWidget(Ui::label("路网规划", "sectionTitle"));
         stack->addWidget(new PlanningPage(db, navLayout));
     }
     for (auto *page : stack->findChildren<ManagementPage *>()) {

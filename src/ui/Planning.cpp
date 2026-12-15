@@ -19,7 +19,6 @@ PlanningPage::PlanningPage(Store &store, QHBoxLayout *tasks, QWidget *parent) : 
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(20, 6, 20, 12);
     outer->setSpacing(12);
-    tasks->addSpacing(16);
     taskGroup = new QButtonGroup(this);
     const QStringList taskNames{"路径查询", "道路建设", "军营选址"};
     for (int i = 0; i < taskNames.size(); ++i) {
@@ -45,8 +44,9 @@ PlanningPage::PlanningPage(Store &store, QHBoxLayout *tasks, QWidget *parent) : 
     display->setAccessibleName("地图标注");
     cancelRoad = Ui::button("取消连路");
     cancelRoad->hide();
-    auto *out = Ui::button("−"), *in = Ui::button("＋"), *fit = Ui::button("全图");
-    out->setAccessibleName("缩小地图");
+    zoomOut = Ui::button("−");
+    auto *in = Ui::button("＋"), *fit = Ui::button("全图");
+    zoomOut->setAccessibleName("缩小地图");
     in->setAccessibleName("放大地图");
     auto *mapTools = new QHBoxLayout;
     mapTools->setContentsMargins(0, 0, 0, 8);
@@ -54,7 +54,7 @@ PlanningPage::PlanningPage(Store &store, QHBoxLayout *tasks, QWidget *parent) : 
     mapTools->addWidget(display);
     mapTools->addWidget(cancelRoad);
     mapTools->addStretch();
-    mapTools->addWidget(out);
+    mapTools->addWidget(zoomOut);
     mapTools->addWidget(in);
     mapTools->addWidget(fit);
     mapBox->addLayout(mapTools);
@@ -242,7 +242,8 @@ PlanningPage::PlanningPage(Store &store, QHBoxLayout *tasks, QWidget *parent) : 
             step();
         }
     });
-    connect(out, &QPushButton::clicked, this, [this] { atlas->zoom(.8); });
+    atlas->viewChanged = [this] { zoomOut->setEnabled(!atlas->atMinimumZoom()); };
+    connect(zoomOut, &QPushButton::clicked, this, [this] { atlas->zoom(.8); });
     connect(in, &QPushButton::clicked, this, [this] { atlas->zoom(1.25); });
     connect(fit, &QPushButton::clicked, atlas, &Atlas::fit);
     connect(display, &QComboBox::currentIndexChanged, this, [this](int index) {
@@ -290,6 +291,7 @@ PlanningPage::PlanningPage(Store &store, QHBoxLayout *tasks, QWidget *parent) : 
     };
     setTask(0);
     resetMap();
+    zoomOut->setEnabled(!atlas->atMinimumZoom());
 }
 
 PlanningPage::~PlanningPage() {

@@ -8,6 +8,7 @@ class Atlas : public QGraphicsView {
     int drag = -1;
     bool moved = false;
     bool layoutEditing = false;
+    qreal minimumScale = 0;
     QPoint press;
     int hit(QPointF) const;
     void drawBackground(QPainter *, const QRectF &) override;
@@ -29,11 +30,13 @@ class Atlas : public QGraphicsView {
     int focusNode = -1;
     bool showRisk = false;
     bool showSupply = false;
-    int markedRoad = -1, source = -1;
+    int markedRoad = -1, markedNode = -1, source = -1;
     std::function<void(int)> select, relocate;
+    std::function<void()> viewChanged;
     std::function<void(int, int, QPointF, QPoint)> context;
     void fit();
     void zoom(double);
+    bool atMinimumZoom() const;
     void setLayoutEditing(bool);
     void resetViewState();
 };
