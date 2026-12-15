@@ -1,0 +1,510 @@
+#include "Planning.h"
+#include "Controls.h"
+#include <algorithm>
+
+PlanningPage::PlanningPage(Store &store, QWidget *parent) : QWidget(parent), db(store) {
+    auto *outer = new QVBoxLayout(this);
+    outer->setContentsMargins(20, 6, 20, 12);
+    outer->setSpacing(12);
+    auto *tasks = new QHBoxLayout;
+    tasks->setSpacing(8);
+    taskGroup = new QButtonGroup(this);
+    const QStringList taskNames{"路径查询", "道路建设", "军营选址"};
+    for (int i = 0; i < taskNames.size(); ++i) {
+        auto *b = Ui::button(taskNames[i]);
+        b->setProperty("segment", true);
+        b->setCheckable(true);
+        taskGroup->addButton(b, i);
+        tasks->addWidget(b);
+    }
+    taskGroup->button(0)->setChecked(true);
+    tasks->addStretch();
+    outer->addLayout(tasks);
+
+    auto *body = new QHBoxLayout;
+    body->setSpacing(18);
+    outer->addLayout(body, 1);
+
+    auto *mapCard = new QFrame;
+    auto *mapBox = new QVBoxLayout(mapCard);
+    mapBox->setContentsMargins(0, 0, 0, 0);
+    mapBox->setSpacing(0);
+    mapHint = Ui::label("", "muted");
+    layoutButton = Ui::button("调整布局");
+    layoutButton->setProperty("tool", true);
+    layoutButton->setCheckable(true);
+    cancelLayoutButton = Ui::button("取消");
+    cancelLayoutButton->setProperty("tool", true);
+    cancelLayoutButton->hide();
+    auto *out = Ui::button("−"), *in = Ui::button("＋"), *fit = Ui::button("全图");
+    out->setAccessibleName("缩小地图");
+    in->setAccessibleName("放大地图");
+    for (auto b : {cancelLayoutButton, layoutButton, out, in, fit})
+        tasks->addWidget(b);
+    atlas = new Atlas(db);
+    mapBox->addWidget(atlas, 1);
+    auto *mapFooter = new QHBoxLayout;
+    mapFooter->setContentsMargins(14, 9, 14, 10);
+    mapLegend = Ui::label("", "muted");
+    edgeMetric = Ui::label("", "muted");
+    mapFooter->addWidget(mapLegend);
+    mapFooter->addStretch();
+    mapFooter->addWidget(mapHint);
+    mapFooter->addStretch();
+    mapFooter->addWidget(edgeMetric);
+    mapBox->addLayout(mapFooter);
+    body->addWidget(mapCard, 1);
+
+    auto *panel = new QFrame;
+    panel->setObjectName("controlPanel");
+    panel->setFixedWidth(318);
+    auto *side = new QVBoxLayout(panel);
+    side->setContentsMargins(16, 2, 4, 8);
+    side->setSpacing(10);
+
+    inputStack = new QStackedWidget;
+    inputStack->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+    auto *pathPage = new QWidget;
+    auto *path = new QVBoxLayout(pathPage);
+    path->setContentsMargins(0, 0, 0, 0);
+    path->setSpacing(9);
+    auto *metrics = new QHBoxLayout;
+    metrics->setSpacing(6);
+    metricGroup = new QButtonGroup(this);
+    const QStringList metricNames{"最短里程", "最低危险", "最多补给"};
+    for (int i = 0; i < metricNames.size(); ++i) {
+        auto *b = Ui::button(metricNames[i]);
+        b->setProperty("segment", true);
+        b->setCheckable(true);
+        b->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        b->setStyleSheet("padding-left: 6px; padding-right: 6px;");
+        metricGroup->addButton(b, i);
+        metrics->addWidget(b);
+    }
+    metricGroup->button(0)->setChecked(true);
+    path->addLayout(metrics);
+    path->addSpacing(4);
+    auto *endpointForm = new QFormLayout;
+    endpointForm->setContentsMargins(0, 0, 0, 0);
+    endpointForm->setHorizontalSpacing(12);
+    endpointForm->setVerticalSpacing(10);
+    from = new QComboBox;
+    to = new QComboBox;
+    endpointForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    for (auto combo : {from, to})
+        combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    endpointForm->addRow("起点", from);
+    endpointForm->addRow("终点", to);
+    path->addLayout(endpointForm);
+    inputStack->addWidget(pathPage);
+
+    auto *networkPage = new QWidget;
+    auto *network = new QVBoxLayout(networkPage);
+    network->setContentsMargins(0, 0, 0, 0);
+    auto *networkText = Ui::label("按总里程最短的方案连接全部地域。", "muted");
+    networkText->setWordWrap(true);
+    network->addWidget(networkText);
+    inputStack->addWidget(networkPage);
+
+    auto *sitePage = new QWidget;
+    auto *site = new QVBoxLayout(sitePage);
+    site->setContentsMargins(0, 0, 0, 0);
+    site->setSpacing(8);
+    auto *candidateHeader = new QHBoxLayout;
+    candidateHeader->addWidget(Ui::label("候选地域", "fieldLabel"));
+    candidateHeader->addStretch();
+    candidateCount = Ui::label("", "muted");
+    candidateHeader->addWidget(candidateCount);
+    site->addLayout(candidateHeader);
+    choices = new QListWidget;
+    choices->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Ignored);
+    choices->setSelectionMode(QAbstractItemView::MultiSelection);
+    choices->setAccessibleName("候选地域");
+    site->addWidget(choices, 1);
+    inputStack->addWidget(sitePage);
+    side->addWidget(inputStack);
+
+    solve = Ui::button("开始规划", "primary");
+    side->addWidget(solve);
+    resultHint = Ui::label("", "resultHint");
+    resultHint->setWordWrap(true);
+    side->addWidget(resultHint);
+    resultName = Ui::label("", "resultName");
+    resultName->setWordWrap(true);
+    side->addWidget(resultName);
+    resultValue = Ui::label("", "resultValue");
+    side->addWidget(resultValue);
+    detail = Ui::label();
+    detail->setTextFormat(Qt::RichText);
+    detail->setWordWrap(true);
+    detail->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+    detail->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    resultScroll = new QScrollArea;
+    resultScroll->setWidgetResizable(true);
+    resultScroll->setWidget(detail);
+    side->addWidget(resultScroll, 1);
+
+    advancedToggle = Ui::button("查看计算过程", "textButton");
+    advancedToggle->setCheckable(true);
+    side->addWidget(advancedToggle);
+    advancedArea = new QWidget;
+    auto *advanced = new QVBoxLayout(advancedArea);
+    advanced->setContentsMargins(0, 0, 0, 0);
+    advanced->setSpacing(8);
+    method = Ui::label("", "muted");
+    advanced->addWidget(method);
+    auto *playback = new QHBoxLayout;
+    play = Ui::button("回放");
+    next = Ui::button("单步执行");
+    playback->addWidget(play);
+    playback->addWidget(next);
+    advanced->addLayout(playback);
+    side->addWidget(advancedArea);
+    bottomFill = new QWidget;
+    bottomFill->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
+    side->addWidget(bottomFill, 1);
+    body->addWidget(panel);
+
+    connect(taskGroup, &QButtonGroup::idToggled, this, [this](int i, bool on) {
+        if (on) setTask(i);
+    });
+    connect(metricGroup, &QButtonGroup::idToggled, this, [this](int, bool on) {
+        if (!on) return;
+        atlas->showRisk = mode() == Risk;
+        edgeMetric->setText(atlas->showRisk ? "道路危险值" : "道路里程（里）");
+        clearResult();
+    });
+    connect(from, &QComboBox::currentIndexChanged, this, [this] {
+        updateSelection();
+        clearResult();
+    });
+    connect(to, &QComboBox::currentIndexChanged, this, [this] {
+        updateSelection();
+        clearResult();
+    });
+    connect(choices, &QListWidget::itemSelectionChanged, this, [this] {
+        updateSelection();
+        clearResult();
+    });
+    connect(solve, &QPushButton::clicked, this, &PlanningPage::compute);
+    connect(advancedToggle, &QPushButton::toggled, this, [this](bool expanded) {
+        advancedArea->setVisible(expanded);
+        inputStack->setVisible(!expanded);
+        solve->setVisible(!expanded);
+        advancedToggle->setText(expanded ? "收起计算过程" : "查看计算过程");
+        if (!expanded) {
+            timer.stop();
+            play->setText("回放");
+            if (result.vertex >= 0) render(-1);
+        }
+    });
+    connect(next, &QPushButton::clicked, this, [this] {
+        timer.stop();
+        play->setText("回放");
+        step();
+    });
+    connect(&timer, &QTimer::timeout, this, &PlanningPage::step);
+    connect(play, &QPushButton::clicked, this, [this] {
+        if (timer.isActive()) {
+            timer.stop();
+            play->setText("回放");
+        } else {
+            timer.start(1100);
+            play->setText("暂停");
+            step();
+        }
+    });
+    connect(out, &QPushButton::clicked, this, [this] { atlas->zoom(.8); });
+    connect(in, &QPushButton::clicked, this, [this] { atlas->zoom(1.25); });
+    connect(fit, &QPushButton::clicked, atlas, &Atlas::fit);
+    connect(layoutButton, &QPushButton::toggled, this, [this](bool checked) {
+        if (checked) {
+            layoutDirty = false;
+            layoutButton->setText("保存布局");
+            cancelLayoutButton->show();
+            mapHint->setText("拖动地域调整位置");
+            atlas->setLayoutEditing(true);
+        } else {
+            finishLayout(true);
+        }
+    });
+    connect(cancelLayoutButton, &QPushButton::clicked, this, &PlanningPage::cancelLayout);
+    atlas->select = [this](int index) {
+        if (layoutButton->isChecked()) return;
+        if (task() == 2) {
+            auto *item = choices->item(index);
+            item->setSelected(!item->isSelected());
+        } else if (task() == 0) {
+            (pickStart ? from : to)->setCurrentIndex(index);
+            pickStart = !pickStart;
+            mapHint->setText(pickStart ? "" : "请选择终点");
+        }
+    };
+    atlas->relocate = [this](int) { layoutDirty = true; };
+    atlas->editRegion = [this](int index) { emit editRegionRequested(index); };
+    setTask(0);
+    resetMap();
+}
+
+PlanningPage::~PlanningPage() {
+    worker.request_stop();
+    timer.stop();
+}
+
+Mode PlanningPage::mode() const {
+    if (task() == 0) return Mode(metricGroup->checkedId());
+    return task() == 1 ? Network : Site;
+}
+
+void PlanningPage::setTask(int index) {
+    inputStack->setCurrentIndex(index);
+    inputStack->setFixedHeight(index == 2 ? 190 : index == 0 ? 148 : 56);
+    if (!layoutButton->isChecked()) mapHint->clear();
+    pickStart = true;
+    atlas->showRisk = mode() == Risk;
+    edgeMetric->setText(atlas->showRisk ? "道路危险值" : "道路里程（里）");
+    clearResult();
+}
+
+void PlanningPage::updateSelection() {
+    atlas->startNode = atlas->endNode = -1;
+    atlas->chosen.clear();
+    if (task() == 0) {
+        atlas->startNode = from->currentIndex();
+        atlas->endNode = to->currentIndex();
+    } else if (task() == 2) {
+        for (auto *item : choices->selectedItems())
+            atlas->chosen << choices->row(item);
+    }
+    candidateCount->setText(QString("已选 %1 个").arg(atlas->chosen.size()));
+    atlas->viewport()->update();
+}
+
+void PlanningPage::clearResult() {
+    ++generation;
+    worker.request_stop();
+    timer.stop();
+    result = {};
+    frame = -1;
+    solve->setText("开始规划");
+    resultHint->setObjectName("resultHint");
+    resultHint->style()->unpolish(resultHint);
+    resultHint->style()->polish(resultHint);
+    resultHint->hide();
+    resultName->hide();
+    resultValue->hide();
+    resultScroll->hide();
+    bottomFill->show();
+    advancedToggle->hide();
+    advancedToggle->setChecked(false);
+    advancedArea->hide();
+    play->setText("回放");
+    play->setEnabled(false);
+    next->setEnabled(false);
+    atlas->active.clear();
+    atlas->focusNode = -1;
+    mapLegend->setText(QString("%1 个地域，%2 条道路").arg(db.positions.size()).arg(db.graph.roads.size()));
+    updateSelection();
+}
+
+void PlanningPage::showError(const QString &message) {
+    resultHint->setObjectName("error");
+    resultHint->style()->unpolish(resultHint);
+    resultHint->style()->polish(resultHint);
+    resultHint->setText(message);
+    resultHint->show();
+    resultName->hide();
+    resultValue->hide();
+    resultScroll->hide();
+    advancedToggle->hide();
+}
+
+void PlanningPage::compute() {
+    if (solve->text() == "取消计算") {
+        clearResult();
+        return;
+    }
+    clearResult();
+    int start = from->currentIndex(), end = to->currentIndex();
+    Mode currentMode = mode();
+    if (start < 0) {
+        showError("请先在地域管理中添加地域。");
+        return;
+    }
+    if (currentMode <= Supply && start == end) {
+        showError("起点和终点必须是两个不同的地域。");
+        return;
+    }
+    if (currentMode == Site && atlas->chosen.size() < 2) {
+        showError("请至少选择两个候选地域。");
+        return;
+    }
+    solve->setText("取消计算");
+    resultHint->setText("计算中…");
+    resultHint->show();
+    std::vector<int> candidates(atlas->chosen.begin(), atlas->chosen.end());
+    std::sort(candidates.begin(), candidates.end());
+    worker = std::jthread(
+        [this, id = generation, graph = db.graph, currentMode, start, end, candidates](std::stop_token token) {
+            auto answer = plan(graph, currentMode, start, end, candidates, token);
+            QMetaObject::invokeMethod(
+                this,
+                [this, id, currentMode, answer = std::move(answer)]() mutable {
+                    if (id != generation) return;
+                    solve->setText("开始规划");
+                    result = std::move(answer);
+                    if (result.vertex < 0) {
+                        showError(currentMode == Network ? "当前路网不连通，请先补充连接道路。"
+                                                         : "所选地域之间没有可行方案。");
+                        return;
+                    }
+                    advancedToggle->setVisible(!result.steps.empty());
+                    play->setEnabled(!result.steps.empty());
+                    next->setEnabled(play->isEnabled());
+                    render(-1);
+                    logResult();
+                },
+                Qt::QueuedConnection);
+        });
+}
+
+void PlanningPage::logResult() {
+    QString event = resultName->text() + " " + resultValue->text();
+    if (mode() <= Supply) event = from->currentText() + " → " + to->currentText() + "  " + event;
+    if (auto error = db.save(event); !error.isEmpty()) QMessageBox::warning(this, "保存失败", error);
+}
+
+void PlanningPage::step() {
+    if (frame + 1 >= int(result.steps.size())) {
+        timer.stop();
+        play->setText("回放");
+        render(-1);
+    } else {
+        render(frame + 1);
+    }
+}
+
+void PlanningPage::render(int index) {
+    frame = index;
+    Mode currentMode = mode();
+    bool final = index < 0;
+    Step step = final ? Step{result.vertex, result.value, result.edges} : result.steps[index];
+    atlas->active = step.edges;
+    atlas->focusNode = currentMode == Network ? -1 : step.vertex;
+    atlas->viewport()->update();
+
+    const QStringList names{"Dijkstra", "Dijkstra", "回溯搜索", "Kruskal", "Floyd"};
+    method->setText(QString("%1    共 %2 步").arg(names[currentMode]).arg(result.steps.size()));
+    const QStringList headings{"最短里程", "最低危险值", "最多补给", "建设总里程", "距离总和"};
+    const QStringList units{" 里", "", " 份", " 里", " 里"};
+    QString title = headings[currentMode];
+    if (currentMode == Site) title = db.name(step.vertex) + "  " + title;
+    if (!final) {
+        QString subject = currentMode == Network  ? "已选道路总长"
+                          : currentMode == Supply ? "当前最高补给"
+                                                  : db.name(step.vertex);
+        if (currentMode == Site) subject += "的距离总和";
+        if (currentMode == Risk) subject += "的累计危险值";
+        title = QString("第 %1 步    %2").arg(index + 1).arg(subject);
+    }
+    resultName->setText(title);
+    resultValue->setText(QString::number(step.value) + units[currentMode]);
+    resultName->show();
+    resultValue->show();
+    resultHint->hide();
+    bottomFill->hide();
+    resultScroll->show();
+
+    QStringList rows;
+    auto row = [&](const QString &name, const QString &value) {
+        rows << QString("<tr><td style='color:#66717d;padding:5px 10px 5px 0'>%1</td>"
+                        "<td align='right' style='padding:5px 0'>%2</td></tr>")
+                    .arg(name.toHtmlEscaped(), value.toHtmlEscaped());
+    };
+    QString route;
+    if (currentMode <= Supply) {
+        int node = from->currentIndex();
+        long long length = 0, risk = 0, supply = db.graph.regions[node].supply;
+        QStringList path{db.name(node)};
+        for (int edge : step.edges) {
+            auto road = db.graph.roads[edge];
+            node = road.a == node ? road.b : road.a;
+            path << db.name(node);
+            length += road.length;
+            risk += road.risk;
+            supply += db.graph.regions[node].supply;
+        }
+        route = "<p style='line-height:150%'>" + path.join(" → ").toHtmlEscaped() + "</p>";
+        if (currentMode != Distance) row("总里程", QString::number(length) + " 里");
+        if (currentMode != Risk) row("累计危险值", QString::number(risk));
+        if (currentMode != Supply) row("补给总量", QString::number(supply) + " 份");
+    } else if (currentMode == Network) {
+        for (int edge : step.edges) {
+            auto road = db.graph.roads[edge];
+            row(db.name(road.a) + " 至 " + db.name(road.b), QString::number(road.length) + " 里");
+        }
+    } else {
+        for (auto &item : result.steps) {
+            if (item.vertex == step.vertex) {
+                if (!final) break;
+                continue;
+            }
+            row(db.name(item.vertex), QString::number(item.value) + " 里");
+        }
+    }
+    detail->setText(route + "<table width='100%' cellspacing='0'>" + rows.join("") + "</table>");
+    resultScroll->verticalScrollBar()->setValue(0);
+}
+
+bool PlanningPage::finishLayout(bool save) {
+    QSignalBlocker guard(layoutButton);
+    if (save && layoutDirty) {
+        Store candidate = db;
+        candidate.positions = atlas->draft;
+        if (auto error = candidate.save("调整地图布局"); !error.isEmpty()) {
+            layoutButton->setChecked(true);
+            QMessageBox::warning(this, "保存失败", error);
+            return false;
+        }
+        db = std::move(candidate);
+    }
+    layoutDirty = false;
+    layoutButton->setChecked(false);
+    layoutButton->setText("调整布局");
+    atlas->setLayoutEditing(false);
+    atlas->viewport()->update();
+    cancelLayoutButton->hide();
+    mapHint->clear();
+    return true;
+}
+void PlanningPage::cancelLayout() { finishLayout(false); }
+bool PlanningPage::leave() {
+    timer.stop();
+    play->setText("回放");
+    if (!layoutButton->isChecked()) return true;
+    if (!layoutDirty) return finishLayout(false);
+    QMessageBox box(QMessageBox::Question, "地图布局", "保存地域位置的更改？", QMessageBox::NoButton, this);
+    auto save = box.addButton("保存", QMessageBox::AcceptRole);
+    auto discard = box.addButton("放弃更改", QMessageBox::DestructiveRole);
+    box.addButton("取消", QMessageBox::RejectRole);
+    box.exec();
+    if (box.clickedButton() == save) return finishLayout(true);
+    if (box.clickedButton() == discard) return finishLayout(false);
+    return false;
+}
+void PlanningPage::resetMap() {
+    cancelLayout();
+    QSignalBlocker a(from), b(to), c(choices);
+    from->clear();
+    to->clear();
+    choices->clear();
+    for (int i = 0; i < db.positions.size(); ++i) {
+        from->addItem(db.name(i));
+        to->addItem(db.name(i));
+        choices->addItem(db.name(i));
+        if (i < 5) choices->item(i)->setSelected(true);
+    }
+    to->setCurrentIndex(to->count() - 1);
+    pickStart = true;
+    clearResult();
+}

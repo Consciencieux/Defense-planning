@@ -2,75 +2,118 @@
 #include <QtWidgets>
 #include <cmath>
 
+namespace {
+const QColor paper("#f4f5f7");
+const QColor ink("#263140");
+const QColor blue("#2758a1");
+const QColor route("#ae422a");
+} // namespace
+
 Atlas::Atlas(Store &store) : db(store) {
     setScene(new QGraphicsScene(this));
     setSceneRect(0, 0, 920, 610);
     setRenderHint(QPainter::Antialiasing);
+    setRenderHint(QPainter::TextAntialiasing);
     setFrameShape(QFrame::NoFrame);
     setMouseTracking(true);
     setDragMode(ScrollHandDrag);
     setTransformationAnchor(AnchorUnderMouse);
-    setBackgroundBrush(QColor("#f4f1e5"));
+    setBackgroundBrush(paper);
     setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    setMinimumSize(420, 340);
 }
+
 void Atlas::fit() { fitInView(sceneRect(), Qt::KeepAspectRatio); }
-void Atlas::resizeEvent(QResizeEvent *e) {
-    QGraphicsView::resizeEvent(e);
+
+void Atlas::resizeEvent(QResizeEvent *event) {
+    QGraphicsView::resizeEvent(event);
     fit();
 }
-void Atlas::zoom(double f) {
-    if (f < 1 && transform().m11() * f < qMin(width() / 920., height() / 610.))
+
+void Atlas::zoom(double factor) {
+    if (factor < 1 && transform().m11() * factor < qMin(width() / 920., height() / 610.))
         fit();
-    else if (f < 1 || transform().m11() < 4)
-        scale(f, f);
+    else if (factor < 1 || transform().m11() < 4)
+        scale(factor, factor);
 }
-void Atlas::wheelEvent(QWheelEvent *e) {
-    zoom(std::pow(1.0015, e->angleDelta().y()));
-    e->accept();
+
+void Atlas::setLayoutEditing(bool editing) {
+    layoutEditing = editing;
+    if (editing)
+        draft = db.positions;
+    else
+        draft.clear();
+    drag = pressedNode = -1;
+    viewport()->setCursor(editing ? Qt::OpenHandCursor : Qt::ArrowCursor);
 }
-int Atlas::hit(QPointF p) const {
-    for (int i = db.positions.size() - 1; i >= 0; --i)
-        if (QRectF(db.positions[i] - QPointF(42, 24), QSizeF(84, 48)).contains(p)) return i;
+
+void Atlas::resetViewState() {
+    active.clear();
+    chosen.clear();
+    startNode = endNode = focusNode = -1;
+    viewport()->update();
+}
+
+void Atlas::wheelEvent(QWheelEvent *event) {
+    zoom(std::pow(1.0015, event->angleDelta().y()));
+    event->accept();
+}
+
+int Atlas::hit(QPointF point) const {
+    for (int i = positions().size() - 1; i >= 0; --i)
+        if (QRectF(positions()[i] - QPointF(43, 25), QSizeF(86, 50)).contains(point)) return i;
     return -1;
 }
-void Atlas::mousePressEvent(QMouseEvent *e) {
-    press = e->pos();
+
+void Atlas::mousePressEvent(QMouseEvent *event) {
+    press = event->pos();
     moved = false;
-    if (e->button() == Qt::LeftButton && (drag = hit(mapToScene(press))) >= 0) return;
-    QGraphicsView::mousePressEvent(e);
+    int node = event->button() == Qt::LeftButton ? hit(mapToScene(press)) : -1;
+    if (node >= 0) {
+        if (layoutEditing)
+            drag = node;
+        else
+            pressedNode = node;
+        viewport()->setCursor(layoutEditing ? Qt::ClosedHandCursor : Qt::PointingHandCursor);
+        return;
+    }
+    QGraphicsView::mousePressEvent(event);
 }
-void Atlas::contextMenuEvent(QContextMenuEvent *e) {
-    int i = hit(mapToScene(e->pos()));
-    if (i < 0) return;
+void Atlas::contextMenuEvent(QContextMenuEvent *event) {
+    if (layoutEditing) return;
+    int node = hit(mapToScene(event->pos()));
+    if (node < 0 || !editRegion) return;
     QMenu menu(this);
-    auto action = menu.addAction("编辑地域");
-    if (menu.exec(e->globalPos()) == action) editRegion(i);
+    auto *action = menu.addAction("编辑地域");
+    if (menu.exec(event->globalPos()) == action) editRegion(node);
 }
-void Atlas::mouseMoveEvent(QMouseEvent *e) {
-    auto p = mapToScene(e->pos());
+
+void Atlas::mouseMoveEvent(QMouseEvent *event) {
+    QPointF point = mapToScene(event->pos());
     if (drag >= 0) {
-        if ((press - e->pos()).manhattanLength() > 5) moved = true;
+        if ((press - event->pos()).manhattanLength() > 5) moved = true;
         if (moved) {
-            auto pos = QPointF(qBound(48., p.x(), 872.), qBound(30., p.y(), 580.));
-            if (std::none_of(db.positions.cbegin(), db.positions.cend(), [&](QPointF other) {
-                    return other != db.positions[drag] && std::abs(other.x() - pos.x()) < 83 &&
-                           std::abs(other.y() - pos.y()) < 46;
-                }))
-                db.positions[drag] = pos;
+            auto position = QPointF(qBound(48., point.x(), 872.), qBound(30., point.y(), 580.));
+            bool clear = std::none_of(positions().cbegin(), positions().cend(), [&](QPointF other) {
+                return other != positions()[drag] && std::abs(other.x() - position.x()) < 83 &&
+                       std::abs(other.y() - position.y()) < 46;
+            });
+            if (clear) draft[drag] = position;
             viewport()->update();
         }
         return;
     }
-    int i = hit(p);
+    int node = hit(point);
     QString tip;
-    if (i >= 0)
-        tip = db.name(i) + QString("\n补给 %1 份").arg(db.graph.regions[i].supply);
-    else
+    if (node >= 0) {
+        tip = db.name(node) + QString("\n补给 %1 份").arg(db.graph.regions[node].supply);
+    } else {
         for (auto road : db.graph.roads) {
-            auto a = db.positions[road.a], v = db.positions[road.b] - a;
-            auto k = qBound(0., QPointF::dotProduct(p - a, v) / qMax(1., QPointF::dotProduct(v, v)), 1.);
-            if (QLineF(p, a + k * v).length() < 10) {
+            auto a = positions()[road.a], vector = positions()[road.b] - a;
+            auto ratio = qBound(
+                0., QPointF::dotProduct(point - a, vector) / qMax(1., QPointF::dotProduct(vector, vector)), 1.);
+            if (QLineF(point, a + ratio * vector).length() < 10) {
                 tip = QString("%1 至 %2\n里程 %3 里\n危险值 %4")
                           .arg(db.name(road.a), db.name(road.b))
                           .arg(road.length)
@@ -78,98 +121,145 @@ void Atlas::mouseMoveEvent(QMouseEvent *e) {
                 break;
             }
         }
+    }
     setToolTip(tip);
-    QGraphicsView::mouseMoveEvent(e);
-    if (i >= 0)
-        viewport()->setCursor(Qt::PointingHandCursor);
-    else if (!e->buttons())
-        viewport()->setCursor(Qt::OpenHandCursor);
+    QGraphicsView::mouseMoveEvent(event);
+    if (!event->buttons()) viewport()->setCursor(node >= 0 ? Qt::PointingHandCursor : Qt::OpenHandCursor);
 }
-void Atlas::mouseReleaseEvent(QMouseEvent *e) {
+
+void Atlas::mouseReleaseEvent(QMouseEvent *event) {
     if (drag >= 0) {
-        int i = std::exchange(drag, -1);
-        if (moved)
-            relocate(i);
-        else
-            select(i);
-    } else
-        QGraphicsView::mouseReleaseEvent(e);
+        int node = std::exchange(drag, -1);
+        if (moved && relocate) relocate(node);
+        viewport()->setCursor(Qt::OpenHandCursor);
+        return;
+    }
+    if (pressedNode >= 0) {
+        int node = std::exchange(pressedNode, -1);
+        if (select) select(node);
+        viewport()->setCursor(Qt::PointingHandCursor);
+        return;
+    }
+    QGraphicsView::mouseReleaseEvent(event);
 }
 
-void Atlas::drawBackground(QPainter *p, const QRectF &area) {
-    QColor paper("#f4f1e5"), ink("#154f48"), red("#b9452d");
-    p->fillRect(area, paper);
-    p->setPen(QPen(QColor(57, 92, 79, 19), 1));
+void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
+    painter->fillRect(area, paper);
+    painter->setPen(QPen(QColor(39, 49, 58, 10), 1));
     for (int x = 10; x < 920; x += 45)
-        p->drawLine(x, 0, x, 610);
+        painter->drawLine(x, 0, x, 610);
     for (int y = 10; y < 610; y += 45)
-        p->drawLine(0, y, 920, y);
+        painter->drawLine(0, y, 920, y);
 
-    // 用等高线和水系绘制底图，路网随地域位置实时重绘。
-    for (QPointF c : {QPointF(25, 65), QPointF(885, 555), QPointF(400, 610), QPointF(905, 32)}) {
-        for (int r = 12; r < 164; r += 8) {
+    for (QPointF center : {QPointF(25, 65), QPointF(885, 555), QPointF(400, 610), QPointF(905, 32)}) {
+        for (int radius = 16; radius < 160; radius += 12) {
             QPainterPath ring;
-            for (int i = 0; i <= 160; i++) {
-                double a = i * 6.283185 / 160, d = r * (1 + .10 * sin(5 * a) + .07 * cos(8 * a + r * .016));
-                QPointF q = c + QPointF(d * cos(a) * 1.32, d * sin(a) * .82);
+            for (int i = 0; i <= 120; ++i) {
+                double angle = i * 6.283185 / 120;
+                double distance = radius * (1 + .09 * sin(5 * angle) + .05 * cos(8 * angle + radius * .016));
+                QPointF point = center + QPointF(distance * cos(angle) * 1.32, distance * sin(angle) * .82);
                 if (!i)
-                    ring.moveTo(q);
+                    ring.moveTo(point);
                 else
-                    ring.lineTo(q);
+                    ring.lineTo(point);
             }
-            p->setPen(QPen(QColor(61, 119, 96, 45), 1));
-            p->setBrush(QColor(64, 128, 109, 4));
-            p->drawPath(ring);
+            painter->setPen(QPen(QColor(80, 99, 106, 24), 1));
+            painter->setBrush(Qt::NoBrush);
+            painter->drawPath(ring);
         }
     }
+
     QPainterPath river(QPointF(-500, 300));
     river.cubicTo(145, 160, 190, 484, 411, 363);
     river.cubicTo(553, 300, 718, 466, 865, 402);
     river.lineTo(1500, 290);
-    p->setBrush(Qt::NoBrush);
-    p->setPen(QPen(QColor("#b7d4cd"), 9));
-    p->drawPath(river);
-    p->setPen(QPen(QColor("#e7efe3"), 4));
-    p->drawPath(river);
-    auto font = p->font();
-    font.setPixelSize(15);
+    painter->setPen(QPen(QColor("#d6e1f1"), 8));
+    painter->drawPath(river);
+    painter->setPen(QPen(QColor("#edf2f9"), 3));
+    painter->drawPath(river);
+
+    QFont font = painter->font();
+    font.setPixelSize(14);
     font.setBold(true);
-    p->setFont(font);
-    p->setPen(ink);
-    p->drawText(QRectF(43, 23, 30, 23), Qt::AlignCenter, "北");
-    p->setBrush(ink);
-    p->drawPolygon(QPolygonF{{58, 49}, {66, 80}, {58, 72}, {50, 80}});
-    QSet<int> lit;
-    for (int pass : {0, 1})
+    painter->setFont(font);
+    painter->setPen(QColor("#66717d"));
+    painter->drawText(QRectF(43, 23, 30, 23), Qt::AlignCenter, "北");
+    painter->setBrush(QColor("#66717d"));
+    painter->drawPolygon(QPolygonF{{58, 49}, {65, 77}, {58, 70}, {51, 77}});
+
+    QSet<int> routeNodes;
+    for (int pass : {0, 1}) {
         for (int i = 0; i < int(db.graph.roads.size()); ++i) {
-            bool on = std::find(active.begin(), active.end(), i) != active.end();
-            if (on != pass) continue;
-            auto e = db.graph.roads[i];
-            if (on) {
-                lit.insert(e.a);
-                lit.insert(e.b);
+            bool selected = std::find(active.begin(), active.end(), i) != active.end();
+            if (selected != pass) continue;
+            auto road = db.graph.roads[i];
+            if (selected) {
+                routeNodes.insert(road.a);
+                routeNodes.insert(road.b);
             }
-            QLineF line(db.positions[e.a], db.positions[e.b]);
-            p->setPen(QPen(on ? red : QColor("#8c9e8e"), on ? 5 : 2, Qt::SolidLine, Qt::RoundCap));
-            p->drawLine(line);
-            QRectF tag(line.center() - QPointF(18, 11), QSizeF(36, 22));
-            p->setPen(Qt::NoPen);
-            p->setBrush(on ? red : paper);
-            p->drawRoundedRect(tag, 8, 8);
-            p->setPen(on ? Qt::white : QColor("#4f675f"));
-            p->drawText(tag, Qt::AlignCenter, QString::number(showRisk ? e.risk : e.length));
+            QLineF line(positions()[road.a], positions()[road.b]);
+            painter->setPen(
+                QPen(selected ? route : QColor("#a6afbd"), selected ? 5 : 2, Qt::SolidLine, Qt::RoundCap));
+            painter->drawLine(line);
+            const auto value = QString::number(showRisk ? road.risk : road.length);
+            auto scale = transform().m11();
+            font.setPixelSize(std::max(14, int(std::ceil(12 / scale))));
+            font.setBold(selected);
+            painter->setFont(font);
+            QRectF tag(0, 0, painter->fontMetrics().horizontalAdvance(value) + 12, font.pixelSize() + 7);
+            tag.moveCenter(line.center());
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(selected ? route : QColor("#f9fafc"));
+            painter->drawRoundedRect(tag, 6, 6);
+            painter->setPen(selected ? Qt::white : QColor("#66717d"));
+            painter->drawText(tag, Qt::AlignCenter, value);
         }
-    font.setPixelSize(18);
-    p->setFont(font);
-    for (int i = 0; i < db.positions.size(); ++i) {
-        auto c = db.positions[i];
-        QRectF box(c - QPointF(40, 21), QSizeF(80, 42));
-        bool marked = focusNode == i || chosen.contains(i);
-        auto color = marked ? red : ink;
-        p->setPen(QPen(lit.contains(i) ? red : color, lit.contains(i) ? 3 : 1.5));
-        p->setBrush(marked ? red : lit.contains(i) ? ink : QColor("#fffcf2"));
-        p->drawRoundedRect(box, 9, 9);
-        p->setPen(marked || lit.contains(i) ? Qt::white : ink);
-        p->drawText(box, Qt::AlignCenter, p->fontMetrics().elidedText(db.name(i), Qt::ElideRight, 76));
+    }
+
+    for (int i = 0; i < positions().size(); ++i) {
+        auto center = positions()[i];
+        QRectF box(center - QPointF(42, 22), QSizeF(84, 44));
+        bool start = startNode == i, end = endNode == i;
+        bool candidate = chosen.contains(i);
+        bool focused = focusNode == i;
+        QColor border = ink, fill = QColor("#ffffff"), text = ink;
+        if (routeNodes.contains(i)) {
+            border = route;
+            text = route;
+        }
+        if (candidate) {
+            border = blue;
+            fill = QColor("#e3edfc");
+            text = blue;
+        }
+        if (focused) {
+            border = ink;
+            fill = ink;
+            text = Qt::white;
+        }
+        if (start || end) {
+            border = blue;
+            fill = blue;
+            text = Qt::white;
+        }
+        painter->setPen(QPen(border, routeNodes.contains(i) || start || end || focused ? 2.5 : 1.4));
+        painter->setBrush(fill);
+        painter->drawRoundedRect(box, 7, 7);
+        font.setPixelSize(std::max(18, int(std::ceil(14 / transform().m11()))));
+        font.setBold(true);
+        painter->setFont(font);
+        painter->setPen(text);
+        painter->drawText(box, Qt::AlignCenter, painter->fontMetrics().elidedText(db.name(i), Qt::ElideRight, 78));
+
+        if (start || end) {
+            QRectF badge(center + QPointF(27, -36), QSizeF(24, 20));
+            painter->setPen(Qt::NoPen);
+            painter->setBrush(QColor("#183968"));
+            painter->drawRoundedRect(badge, 5, 5);
+            painter->setPen(Qt::white);
+            font.setPixelSize(std::max(12, int(std::ceil(10 / transform().m11()))));
+            painter->setFont(font);
+            painter->drawText(badge, Qt::AlignCenter, start ? "起" : "终");
+        }
     }
 }

@@ -2,7 +2,7 @@
 static const char *arrow[] = {
 "10 6 2 1",
 "  c None",
-"x c #33695D",
+"x c #455267",
 "xx      xx",
 "xxx    xxx",
 " xxx  xxx ",
