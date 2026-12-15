@@ -6,7 +6,7 @@ namespace {
 const QColor paper("#f4f5f7");
 const QColor ink("#263140");
 const QColor blue("#2758a1");
-const QColor route("#ae422a");
+const QColor route("#1d4f86");
 } // namespace
 
 Atlas::Atlas(Store &store) : db(store) {
@@ -252,14 +252,22 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
         painter->drawText(box, Qt::AlignCenter, painter->fontMetrics().elidedText(db.name(i), Qt::ElideRight, 78));
 
         if (start || end) {
-            QRectF badge(center + QPointF(27, -36), QSizeF(24, 20));
-            painter->setPen(Qt::NoPen);
-            painter->setBrush(QColor("#183968"));
-            painter->drawRoundedRect(badge, 5, 5);
-            painter->setPen(Qt::white);
-            font.setPixelSize(std::max(12, int(std::ceil(10 / transform().m11()))));
-            painter->setFont(font);
-            painter->drawText(badge, Qt::AlignCenter, start ? "起" : "终");
+            auto drawBadge = [&](const QString &text, qreal xOffset) {
+                QRectF badge(center + QPointF(xOffset, -36), QSizeF(24, 20));
+                painter->setPen(Qt::NoPen);
+                painter->setBrush(QColor("#183968"));
+                painter->drawRoundedRect(badge, 5, 5);
+                painter->setPen(Qt::white);
+                font.setPixelSize(std::max(12, int(std::ceil(10 / transform().m11()))));
+                painter->setFont(font);
+                painter->drawText(badge, Qt::AlignCenter, text);
+            };
+            if (start && end) {
+                drawBadge("起", 3);
+                drawBadge("终", 27);
+            } else {
+                drawBadge(start ? "起" : "终", 27);
+            }
         }
     }
 }

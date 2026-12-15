@@ -7,13 +7,7 @@ LoginDialog::LoginDialog(Store &store, Store &demo, QWidget *parent) : QDialog(p
     auto form = new QVBoxLayout(this);
     form->setContentsMargins(32, 28, 32, 28);
     form->setSpacing(12);
-    auto title = new QHBoxLayout;
-    title->addWidget(Ui::label("账号登录", "pageTitle"));
-    title->addStretch();
-    auto defaults = Ui::button("查看初始账号", "textButton");
-    title->addWidget(defaults);
-    form->addLayout(title);
-    connect(defaults, &QPushButton::clicked, this, &LoginDialog::showDefaults);
+    form->addWidget(Ui::label("账号登录", "pageTitle"));
     auto field = [&](QString text) {
         auto label = Ui::label(text);
         auto input = new QLineEdit;
@@ -41,7 +35,7 @@ LoginDialog::LoginDialog(Store &store, Store &demo, QWidget *parent) : QDialog(p
     form->addWidget(submit);
     connect(submit, &QPushButton::clicked, this, [this] { enter(db); });
     form->addSpacing(14);
-    form->addWidget(Ui::label("演示数据在退出程序后重置。", "muted"));
+    form->addWidget(Ui::label("课程演示使用独立数据，退出程序后重置。", "muted"));
     auto roles = new QHBoxLayout;
     for (bool admin : {false, true}) {
         auto role = Ui::button(admin ? "管理员演示" : "研究员演示");
@@ -72,35 +66,6 @@ void LoginDialog::enter(Store &store) {
     }
     active = &store;
     accept();
-}
-
-void LoginDialog::showDefaults() {
-    QDialog picker(this);
-    picker.setWindowTitle("初始账号");
-    auto *layout = new QVBoxLayout(&picker);
-    layout->setContentsMargins(24, 22, 24, 22);
-    auto *grid = new QGridLayout;
-    grid->setHorizontalSpacing(18);
-    grid->setVerticalSpacing(12);
-    const QStringList labels{"身份", "账号", "初始密码"};
-    for (int column = 0; column < 3; ++column)
-        grid->addWidget(Ui::label(labels[column], "fieldLabel"), 0, column);
-    for (int manager = 0; manager < 2; ++manager) {
-        int row = manager + 1;
-        QString user = manager ? "admin" : "zhou", pass = manager ? "admin123" : "zhou123";
-        grid->addWidget(new QLabel(manager ? "管理员" : "研究员"), row, 0);
-        grid->addWidget(new QLabel(user), row, 1);
-        grid->addWidget(new QLabel(pass), row, 2);
-        auto *fill = Ui::button("填入");
-        grid->addWidget(fill, row, 3);
-        connect(fill, &QPushButton::clicked, &picker, [this, &picker, user, pass] {
-            id->setText(user);
-            password->setText(pass);
-            picker.accept();
-        });
-    }
-    layout->addLayout(grid);
-    if (picker.exec()) submit->setFocus();
 }
 
 void LoginDialog::reset() {

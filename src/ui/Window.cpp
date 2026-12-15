@@ -42,6 +42,8 @@ Window::Window(Store &store, QWidget *parent) : QDialog(parent), db(store) {
         connect(planning, &PlanningPage::editRegionRequested, this, [this](int index) {
             if (editRecord(this, db, Regions, index)) refreshData();
         });
+        connect(planning, &PlanningPage::manageRegionsRequested, this,
+                [this] { navigation->button(1)->click(); });
     }
     connect(navigation, &QButtonGroup::idClicked, this, [this](int index) {
         if (planning && stack->currentWidget() == planning && index != stack->currentIndex() &&
@@ -53,7 +55,7 @@ Window::Window(Store &store, QWidget *parent) : QDialog(parent), db(store) {
     });
     navigation->button(0)->setChecked(true);
     navLayout->addStretch();
-    auto account = Ui::label(db.demo ? db.account : (db.admin ? "管理员  " : "研究员  ") + db.account, "muted");
+    auto account = Ui::label(db.demo ? db.account : (db.admin ? "管理员 · " : "研究员 · ") + db.account, "muted");
     account->setTextFormat(Qt::PlainText);
     account->setMaximumWidth(250);
     account->setToolTip(account->text());

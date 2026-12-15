@@ -18,6 +18,7 @@ QPushButton:checked {color:#214e92;background:#edf3fc;border-color:#91add7;}
 QPushButton#primary {color:white;background:#2758a1;border-color:#2758a1;padding:10px 18px;}
 QPushButton#primary:hover {background:#1e4581;}
 QPushButton:disabled {color:#737b87;background:#f1f2f4;}
+QPushButton#danger:disabled {color:#737b87;background:#f1f2f4;border-color:#ccd2da;}
 QLineEdit,QSpinBox,QComboBox {padding:7px 10px;min-height:21px;}
 QComboBox::drop-down {border:none;width:28px;}
 QComboBox::down-arrow {image:url(:/resources/arrow.xpm);width:10px;height:6px;}

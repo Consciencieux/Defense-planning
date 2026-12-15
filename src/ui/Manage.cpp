@@ -9,6 +9,11 @@ const QList<QStringList> headers{{"地名", "补给（份）", "相连道路数"
                                  {"账号", "姓名", "性别", "年龄", "籍贯"},
                                  {"时间", "账号", "操作"}};
 
+bool numericColumn(Kind kind, int column) {
+    return (kind == Regions && column > 0) || (kind == Roads && column > 1) ||
+           (kind == Users && column == 3);
+}
+
 bool persist(QWidget *parent, Store &db, Store data, const QString &event) {
     if (auto error = data.save(event); !error.isEmpty()) {
         QMessageBox::warning(parent, "保存失败", error);
@@ -21,6 +26,7 @@ bool persist(QWidget *parent, Store &db, Store data, const QString &event) {
 bool confirmDelete(QWidget *parent, const QString &message) {
     QMessageBox box(QMessageBox::Warning, "确认删除", message, QMessageBox::NoButton, parent);
     auto *remove = box.addButton("删除", QMessageBox::AcceptRole);
+    remove->setObjectName("danger");
     auto *cancel = box.addButton("取消", QMessageBox::RejectRole);
     box.setDefaultButton(cancel);
     box.exec();
@@ -35,7 +41,21 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
 
     auto *header = new QHBoxLayout;
     countLabel = Ui::label("", "count");
+    if (kind == Logs) countLabel->setMinimumWidth(150);
     header->addWidget(countLabel);
+    if (kind == Logs) {
+        searchField = new QLineEdit;
+        searchField->setPlaceholderText("搜索时间、账号或操作");
+        searchField->setClearButtonEnabled(true);
+        searchField->setAccessibleName("搜索日志");
+        searchField->setMinimumWidth(190);
+        header->addWidget(searchField);
+        accountFilter = new QComboBox;
+        accountFilter->addItem("全部账号");
+        accountFilter->setAccessibleName("按账号筛选日志");
+        accountFilter->setMinimumWidth(110);
+        header->addWidget(accountFilter);
+    }
     header->addStretch();
     editButton = Ui::button("编辑");
     removeButton = Ui::button("删除", "danger");
@@ -69,7 +89,7 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
     empty->setProperty("card", true);
     auto *emptyLayout = new QVBoxLayout(empty);
     emptyLayout->setAlignment(Qt::AlignCenter);
-    auto *emptyTitle = Ui::label("暂无" + nouns[kind], "sectionTitle");
+    emptyTitle = Ui::label("暂无" + nouns[kind], "sectionTitle");
     emptyTitle->setAlignment(Qt::AlignCenter);
     emptyLayout->addWidget(emptyTitle);
     content->addWidget(empty);
@@ -104,12 +124,22 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
         table->setColumnWidth(0, 190);
         table->setColumnWidth(1, 130);
     }
+    headerView->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    for (int column = 0; column < table->columnCount(); ++column) {
+        auto *item = table->horizontalHeaderItem(column);
+        if (item)
+            item->setTextAlignment(numericColumn(kind, column) ? Qt::AlignRight | Qt::AlignVCenter
+                                                               : Qt::AlignLeft | Qt::AlignVCenter);
+    }
 
     connect(addButton, &QPushButton::clicked, this, [this] {
-        if (editRecord(this, db, kind, -1)) {
-            refresh();
-            emit changed();
-        }
+        if (!editRecord(this, db, kind, -1)) return;
+        int newRecord = kind == Regions ? db.graph.regions.size() - 1
+                        : kind == Roads ? db.graph.roads.size() - 1
+                                        : db.users.size() - 1;
+        refresh();
+        if (newRecord >= 0) selectRecord(newRecord);
+        emit changed();
     });
     connect(editButton, &QPushButton::clicked, this, [this] {
         if (table->currentRow() >= 0 && editRecord(this, db, kind, recordIndex(table->currentRow()))) {
@@ -124,24 +154,48 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
         editButton->setEnabled(selected);
         removeButton->setEnabled(selected);
     });
+    if (kind == Logs) {
+        connect(searchField, &QLineEdit::textChanged, this, &ManagementPage::refresh);
+        connect(accountFilter, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+                &ManagementPage::refresh);
+    }
     refresh();
 }
 
-int ManagementPage::recordIndex(int row) const { return kind == Users ? userIndexes.value(row, -1) : row; }
+int ManagementPage::recordIndex(int row) const {
+    if (kind == Users) return userIndexes.value(row, -1);
+    if (kind == Logs) return logIndexes.value(row, -1);
+    return row;
+}
+
+int ManagementPage::rowForRecord(int record) const {
+    for (int row = 0; row < table->rowCount(); ++row)
+        if (recordIndex(row) == record) return row;
+    return -1;
+}
+
+void ManagementPage::selectRecord(int record) {
+    int row = rowForRecord(record);
+    if (row < 0 && table->rowCount() > 0) row = 0;
+    if (row < 0) return;
+    table->selectRow(row);
+    table->scrollToItem(table->item(row, 0));
+}
 
 void ManagementPage::refresh() {
-    int selected = table->currentRow();
+    int selected = -1;
+    if (table->currentRow() >= 0) selected = recordIndex(table->currentRow());
     table->setRowCount(0);
     userIndexes.clear();
+    logIndexes.clear();
     auto insert = [&](const QStringList &values) {
         int row = table->rowCount();
         table->insertRow(row);
         for (int column = 0; column < values.size(); ++column) {
             auto *cell = new QTableWidgetItem(values[column]);
             cell->setToolTip(values[column]);
-            bool number =
-                (kind == Regions && column > 0) || (kind == Roads && column > 1) || (kind == Users && column == 3);
-            cell->setTextAlignment(number ? Qt::AlignRight | Qt::AlignVCenter : Qt::AlignLeft | Qt::AlignVCenter);
+            cell->setTextAlignment(numericColumn(kind, column) ? Qt::AlignRight | Qt::AlignVCenter
+                                                               : Qt::AlignLeft | Qt::AlignVCenter);
             table->setItem(row, column, cell);
         }
     };
@@ -161,14 +215,51 @@ void ManagementPage::refresh() {
                     QString::number(user["age"].toInt()), user["home"].toString()});
         }
     } else {
-        for (auto log : db.logs)
-            insert({log["time"].toString(), log["account"].toString(), log["event"].toString()});
+        QStringList accounts{"全部账号"};
+        for (const auto &log : db.logs) {
+            const QString account = log["account"].toString();
+            if (!accounts.contains(account)) accounts << account;
+        }
+        const QString wanted = accountFilter->currentText();
+        {
+            QSignalBlocker blocker(accountFilter);
+            accountFilter->clear();
+            accountFilter->addItems(accounts);
+            int index = accountFilter->findText(wanted);
+            accountFilter->setCurrentIndex(index >= 0 ? index : 0);
+        }
+        const QString search = searchField->text().trimmed();
+        const QString account = accountFilter->currentText();
+        for (int i = 0; i < db.logs.size(); ++i) {
+            const auto &log = db.logs[i];
+            const QString time = log["time"].toString();
+            const QString owner = log["account"].toString();
+            const QString event = log["event"].toString();
+            if (!search.isEmpty() && !time.contains(search, Qt::CaseInsensitive) &&
+                !owner.contains(search, Qt::CaseInsensitive) && !event.contains(search, Qt::CaseInsensitive))
+                continue;
+            if (account != "全部账号" && owner != account) continue;
+            logIndexes << i;
+            insert({time, owner, event});
+        }
     }
-    int count = table->rowCount();
+    const int count = table->rowCount();
     const QStringList units{"个", "条", "名", "条"};
-    countLabel->setText(QString("共 %1 %2").arg(count).arg(units[kind]));
+    if (kind == Logs) {
+        const int total = db.logs.size();
+        const bool filtering = !searchField->text().trimmed().isEmpty() || accountFilter->currentIndex() > 0;
+        countLabel->setText(filtering ? QString("显示 %1 / 共 %2 条").arg(count).arg(total)
+                                      : QString("共 %1 条").arg(total));
+        emptyTitle->setText(total > 0 ? "没有匹配的日志" : "暂无日志");
+    } else {
+        countLabel->setText(QString("共 %1 %2").arg(count).arg(units[kind]));
+        emptyTitle->setText("暂无" + nouns[kind]);
+    }
     content->setCurrentWidget(count ? qobject_cast<QWidget *>(table) : content->widget(1));
-    if (count) table->selectRow(qBound(0, selected, count - 1));
+    if (count) {
+        int row = selected >= 0 ? rowForRecord(selected) : -1;
+        table->selectRow(row >= 0 ? row : 0);
+    }
     editButton->setEnabled(count > 0);
     removeButton->setEnabled(count > 0);
 }
@@ -179,9 +270,21 @@ void ManagementPage::removeCurrent() {
     if (row < 0 || index < 0) return;
     QString name = table->item(row, 0)->text();
     if (kind == Roads) name += " 至 " + table->item(row, 1)->text();
-    QString message = "确定删除" + nouns[kind] + "“" + name + "”吗？";
-    if (kind == Regions)
-        message += QString("\n与该地域相连的 %1 条道路也会删除。").arg(db.graph.adj[index].size());
+    if (kind == Users) name = table->item(row, 1)->text() + "（" + name + "）";
+    QString message;
+    if (kind == Logs) {
+        QString event = table->item(row, 2)->text();
+        if (event.size() > 120) event = event.left(119) + "…";
+        message = "确定删除这条日志吗？\n\n时间：" + table->item(row, 0)->text() +
+                  "\n账号：" + table->item(row, 1)->text() + "\n操作：" + event;
+    } else {
+        message = "确定删除" + nouns[kind] + "“" + name + "”吗？";
+        if (kind == Regions) {
+            int roads = db.graph.adj[index].size();
+            if (roads > 0)
+                message += QString("\n与该地域相连的 %1 条道路也会删除。").arg(roads);
+        }
+    }
     if (!confirmDelete(this, message)) return;
 
     Store data = db;
@@ -220,26 +323,39 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row) {
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     form->setHorizontalSpacing(16);
     form->setVerticalSpacing(13);
+    if (kind == Logs) {
+        auto *context = Ui::label(db.logs[row]["time"].toString() + " · " + db.logs[row]["account"].toString(),
+                                  "muted");
+        context->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        outer->addWidget(context);
+    }
     outer->addLayout(form);
 
+    QList<QWidget *> inputs;
     auto field = [&](const QString &label, const QString &value) {
         auto *input = new QLineEdit(value);
         input->setMaxLength(64);
+        input->setAccessibleName(label);
         form->addRow(label, input);
+        inputs << input;
         return input;
     };
     auto number = [&](const QString &label, int value, int low, int high = 999999) {
         auto *input = new QSpinBox;
         input->setRange(low, high);
         input->setValue(value);
+        input->setAccessibleName(label);
         form->addRow(label, input);
+        inputs << input;
         return input;
     };
     auto combo = [&](const QString &label, const QStringList &list, int index) {
         auto *input = new QComboBox;
         input->addItems(list);
         input->setCurrentIndex(index);
+        input->setAccessibleName(label);
         form->addRow(label, input);
+        inputs << input;
         return input;
     };
 
@@ -309,15 +425,31 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row) {
         auto *password = field("密码", {});
         password->setEchoMode(QLineEdit::Password);
         if (!create) password->setPlaceholderText("留空则保留原密码");
+        auto *reveal = new QCheckBox("显示密码");
+        QLineEdit *confirm = nullptr;
+        if (create) {
+            confirm = field("确认密码", {});
+            confirm->setEchoMode(QLineEdit::Password);
+        }
+        form->addRow(reveal);
+        QObject::connect(reveal, &QCheckBox::toggled, &dialog, [password, confirm](bool on) {
+            const auto mode = on ? QLineEdit::Normal : QLineEdit::Password;
+            password->setEchoMode(mode);
+            if (confirm) confirm->setEchoMode(mode);
+        });
         auto *name = field("姓名", user["name"].toString());
         QStringList options{"男", "女", "未填写"};
         auto *gender = combo("性别", options, create ? 2 : options.indexOf(user["gender"].toString()));
         auto *age = number("年龄", user["age"].toInt(20), 1, 150);
         auto *home = field("籍贯", user["home"].toString());
-        apply = [&, id, password, name, gender, age, home, user]() mutable -> QString {
+        apply = [&, id, password, confirm, name, gender, age, home, user]() mutable -> QString {
             item = id->text().trimmed();
             if (item.isEmpty()) return "请输入账号。";
-            if (create && password->text().isEmpty()) return "请输入密码。";
+            if (create) {
+                if (password->text().isEmpty()) return "请输入密码。";
+                if (confirm->text().isEmpty()) return "请再次输入密码。";
+                if (password->text() != confirm->text()) return "两次输入的密码不一致。";
+            }
             if (name->text().trimmed().isEmpty()) return "请输入姓名。";
             if (home->text().trimmed().isEmpty()) return "请输入籍贯。";
             for (int i = 0; i < data.users.size(); ++i)
@@ -347,6 +479,16 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row) {
     auto *error = Ui::label("", "error");
     error->setWordWrap(true);
     outer->addWidget(error);
+    for (QWidget *input : inputs) {
+        if (auto *edit = qobject_cast<QLineEdit *>(input))
+            QObject::connect(edit, &QLineEdit::textChanged, &dialog, [error] { error->clear(); });
+        else if (auto *spin = qobject_cast<QSpinBox *>(input))
+            QObject::connect(spin, QOverload<int>::of(&QSpinBox::valueChanged), &dialog,
+                             [error](int) { error->clear(); });
+        else if (auto *comboBox = qobject_cast<QComboBox *>(input))
+            QObject::connect(comboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), &dialog,
+                             [error](int) { error->clear(); });
+    }
     auto *actions = new QHBoxLayout;
     actions->addStretch();
     auto *cancel = Ui::button("取消"), *ok = Ui::button("保存", "primary");
