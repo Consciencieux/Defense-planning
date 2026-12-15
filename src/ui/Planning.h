@@ -16,7 +16,7 @@ class PlanningPage : public QWidget {
     QLabel *emptyHint;
     QLabel *resultName, *resultValue, *resultHint, *method, *detail;
     QScrollArea *resultScroll;
-    QPushButton *solve, *advancedToggle, *play, *next, *cancelRoad, *emptyAction, *zoomOut;
+    QPushButton *solve, *advancedToggle, *play, *next, *cancelRoad, *emptyAction, *zoomOut, *zoomIn;
     QWidget *advancedArea, *bottomFill;
     QVBoxLayout *sideLayout = nullptr;
     QTimer timer;

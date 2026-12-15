@@ -37,6 +37,7 @@ class Atlas : public QGraphicsView {
     void fit();
     void zoom(double);
     bool atMinimumZoom() const;
+    bool atMaximumZoom() const;
     void setLayoutEditing(bool);
     void resetViewState();
 };

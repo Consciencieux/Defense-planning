@@ -45,9 +45,10 @@ PlanningPage::PlanningPage(Store &store, QHBoxLayout *tasks, QWidget *parent) : 
     cancelRoad = Ui::button("取消连路");
     cancelRoad->hide();
     zoomOut = Ui::button("−");
-    auto *in = Ui::button("＋"), *fit = Ui::button("全图");
+    zoomIn = Ui::button("＋");
+    auto *fit = Ui::button("全图");
     zoomOut->setAccessibleName("缩小地图");
-    in->setAccessibleName("放大地图");
+    zoomIn->setAccessibleName("放大地图");
     auto *mapTools = new QHBoxLayout;
     mapTools->setContentsMargins(0, 0, 0, 8);
     mapTools->setSpacing(8);
@@ -55,7 +56,7 @@ PlanningPage::PlanningPage(Store &store, QHBoxLayout *tasks, QWidget *parent) : 
     mapTools->addWidget(cancelRoad);
     mapTools->addStretch();
     mapTools->addWidget(zoomOut);
-    mapTools->addWidget(in);
+    mapTools->addWidget(zoomIn);
     mapTools->addWidget(fit);
     mapBox->addLayout(mapTools);
     atlas = new Atlas(db);
@@ -242,9 +243,12 @@ PlanningPage::PlanningPage(Store &store, QHBoxLayout *tasks, QWidget *parent) : 
             step();
         }
     });
-    atlas->viewChanged = [this] { zoomOut->setEnabled(!atlas->atMinimumZoom()); };
+    atlas->viewChanged = [this] {
+        zoomOut->setEnabled(!atlas->atMinimumZoom());
+        zoomIn->setEnabled(!atlas->atMaximumZoom());
+    };
     connect(zoomOut, &QPushButton::clicked, this, [this] { atlas->zoom(.8); });
-    connect(in, &QPushButton::clicked, this, [this] { atlas->zoom(1.25); });
+    connect(zoomIn, &QPushButton::clicked, this, [this] { atlas->zoom(1.25); });
     connect(fit, &QPushButton::clicked, atlas, &Atlas::fit);
     connect(display, &QComboBox::currentIndexChanged, this, [this](int index) {
         atlas->showRisk = index == 1;
@@ -292,6 +296,7 @@ PlanningPage::PlanningPage(Store &store, QHBoxLayout *tasks, QWidget *parent) : 
     setTask(0);
     resetMap();
     zoomOut->setEnabled(!atlas->atMinimumZoom());
+    zoomIn->setEnabled(!atlas->atMaximumZoom());
 }
 
 PlanningPage::~PlanningPage() {

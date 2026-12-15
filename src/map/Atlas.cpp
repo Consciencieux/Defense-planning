@@ -7,6 +7,7 @@ const QColor paper("#f4f5f7");
 const QColor ink("#263140");
 const QColor blue("#2758a1");
 const QColor route("#1d4f86");
+constexpr qreal maximumScale = 4.0;
 } // namespace
 
 Atlas::Atlas(Store &store) : db(store) {
@@ -37,15 +38,25 @@ void Atlas::resizeEvent(QResizeEvent *event) {
 
 void Atlas::zoom(double factor) {
     if (minimumScale <= 0) fit();
-    if (factor < 1 && transform().m11() * factor <= minimumScale + 1e-6)
-        fit();
-    else if (factor < 1 || transform().m11() < 4)
-        scale(factor, factor);
+    const qreal current = transform().m11();
+    if (factor < 1) {
+        if (current * factor <= minimumScale + 1e-6)
+            fit();
+        else
+            scale(factor, factor);
+    } else if (factor > 1 && current < maximumScale - 1e-6) {
+        const qreal next = qMin(maximumScale, current * factor);
+        scale(next / current, next / current);
+    }
     if (viewChanged) viewChanged();
 }
 
 bool Atlas::atMinimumZoom() const {
     return minimumScale > 0 && transform().m11() <= minimumScale + 1e-6;
+}
+
+bool Atlas::atMaximumZoom() const {
+    return minimumScale > 0 && transform().m11() >= maximumScale - 1e-6;
 }
 
 void Atlas::setLayoutEditing(bool editing) {
