@@ -4,8 +4,8 @@
 
 class Atlas : public QGraphicsView {
     Store &db;
+    int roadAt(QPointF) const;
     int drag = -1;
-    int pressedNode = -1;
     bool moved = false;
     bool layoutEditing = false;
     QPoint press;
@@ -28,7 +28,10 @@ class Atlas : public QGraphicsView {
     int endNode = -1;
     int focusNode = -1;
     bool showRisk = false;
-    std::function<void(int)> select, relocate, editRegion;
+    bool showSupply = false;
+    int markedRoad = -1, source = -1;
+    std::function<void(int)> select, relocate;
+    std::function<void(int, int, QPointF, QPoint)> context;
     void fit();
     void zoom(double);
     void setLayoutEditing(bool);

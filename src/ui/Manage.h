@@ -4,7 +4,8 @@
 
 enum Kind { Regions, Roads, Users, Logs };
 
-bool editRecord(QWidget *parent, Store &db, Kind kind, int row);
+bool editRecord(QWidget *, Store &, Kind, int, QPointF location = {}, int first = -1, int second = -1);
+bool removeMapRecord(QWidget *, Store &, Kind, int);
 
 class ManagementPage : public QWidget {
     Q_OBJECT

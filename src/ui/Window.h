@@ -2,17 +2,15 @@
 #include "storage/Store.h"
 #include <QtWidgets>
 
-class PlanningPage;
 class ManagementPage;
 
 class Window : public QDialog {
     Store &db;
     QStackedWidget *stack;
     QButtonGroup *navigation;
-    PlanningPage *planning = nullptr;
     QList<ManagementPage *> managementPages;
     void refreshData();
-    void done(int) override;
+    void keyPressEvent(QKeyEvent *) override;
 
   public:
     explicit Window(Store &, QWidget *parent = nullptr);

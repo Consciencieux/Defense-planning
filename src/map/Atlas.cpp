@@ -44,7 +44,7 @@ void Atlas::setLayoutEditing(bool editing) {
         draft = db.positions;
     else
         draft.clear();
-    drag = pressedNode = -1;
+    drag = -1;
     viewport()->setCursor(editing ? Qt::OpenHandCursor : Qt::ArrowCursor);
 }
 
@@ -71,22 +71,38 @@ void Atlas::mousePressEvent(QMouseEvent *event) {
     moved = false;
     int node = event->button() == Qt::LeftButton ? hit(mapToScene(press)) : -1;
     if (node >= 0) {
-        if (layoutEditing)
-            drag = node;
-        else
-            pressedNode = node;
-        viewport()->setCursor(layoutEditing ? Qt::ClosedHandCursor : Qt::PointingHandCursor);
+        setLayoutEditing(true);
+        drag = node;
+        viewport()->setCursor(Qt::ClosedHandCursor);
         return;
     }
     QGraphicsView::mousePressEvent(event);
 }
+int Atlas::roadAt(QPointF point) const {
+    int best = -1;
+    double distance = 9 / transform().m11();
+    for (int i = 0; i < int(db.graph.roads.size()); ++i) {
+        auto road = db.graph.roads[i];
+        auto a = positions()[road.a], v = positions()[road.b] - a;
+        double t = qBound(0., QPointF::dotProduct(point - a, v) / qMax(1., QPointF::dotProduct(v, v)), 1.);
+        double d = QLineF(point, a + t * v).length();
+        if (d < distance) {
+            best = i;
+            distance = d;
+        }
+    }
+    return best;
+}
+
 void Atlas::contextMenuEvent(QContextMenuEvent *event) {
-    if (layoutEditing) return;
-    int node = hit(mapToScene(event->pos()));
-    if (node < 0 || !editRegion) return;
-    QMenu menu(this);
-    auto *action = menu.addAction("编辑地域");
-    if (menu.exec(event->globalPos()) == action) editRegion(node);
+    if (layoutEditing || !context) return;
+    auto point = mapToScene(event->pos());
+    int node = hit(point);
+    markedRoad = node < 0 ? roadAt(point) : -1;
+    viewport()->update();
+    context(node, markedRoad, point, event->globalPos());
+    markedRoad = -1;
+    viewport()->update();
 }
 
 void Atlas::mouseMoveEvent(QMouseEvent *event) {
@@ -94,7 +110,8 @@ void Atlas::mouseMoveEvent(QMouseEvent *event) {
     if (drag >= 0) {
         if ((press - event->pos()).manhattanLength() > 5) moved = true;
         if (moved) {
-            auto position = QPointF(qBound(48., point.x(), 872.), qBound(30., point.y(), 580.));
+            auto target = db.positions[drag] + point - mapToScene(press);
+            auto position = QPointF(qBound(48., target.x(), 872.), qBound(36., target.y(), 580.));
             bool clear = std::none_of(positions().cbegin(), positions().cend(), [&](QPointF other) {
                 return other != positions()[drag] && std::abs(other.x() - position.x()) < 83 &&
                        std::abs(other.y() - position.y()) < 46;
@@ -107,20 +124,14 @@ void Atlas::mouseMoveEvent(QMouseEvent *event) {
     int node = hit(point);
     QString tip;
     if (node >= 0) {
-        tip = db.name(node) + QString("\n补给 %1 份").arg(db.graph.regions[node].supply);
-    } else {
-        for (auto road : db.graph.roads) {
-            auto a = positions()[road.a], vector = positions()[road.b] - a;
-            auto ratio = qBound(
-                0., QPointF::dotProduct(point - a, vector) / qMax(1., QPointF::dotProduct(vector, vector)), 1.);
-            if (QLineF(point, a + ratio * vector).length() < 10) {
-                tip = QString("%1 至 %2\n里程 %3 里\n危险值 %4")
-                          .arg(db.name(road.a), db.name(road.b))
-                          .arg(road.length)
-                          .arg(road.risk);
-                break;
-            }
-        }
+        tip = db.name(node) + QString("\n补给 %1 份\n相连道路 %2 条")
+            .arg(db.graph.regions[node].supply).arg(db.graph.adj[node].size());
+    } else if (int index = roadAt(point); index >= 0) {
+        auto road = db.graph.roads[index];
+        tip = QString("%1 至 %2\n里程 %3 里\n危险值 %4")
+                  .arg(db.name(road.a), db.name(road.b))
+                  .arg(road.length)
+                  .arg(road.risk);
     }
     setToolTip(tip);
     QGraphicsView::mouseMoveEvent(event);
@@ -130,14 +141,10 @@ void Atlas::mouseMoveEvent(QMouseEvent *event) {
 void Atlas::mouseReleaseEvent(QMouseEvent *event) {
     if (drag >= 0) {
         int node = std::exchange(drag, -1);
-        if (moved && relocate) relocate(node);
-        viewport()->setCursor(Qt::OpenHandCursor);
-        return;
-    }
-    if (pressedNode >= 0) {
-        int node = std::exchange(pressedNode, -1);
-        if (select) select(node);
-        viewport()->setCursor(Qt::PointingHandCursor);
+        if (moved && relocate && draft[node] != db.positions[node]) relocate(node);
+        setLayoutEditing(false);
+        viewport()->update();
+        if (!moved && select) select(node);
         return;
     }
     QGraphicsView::mouseReleaseEvent(event);
@@ -190,7 +197,8 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
     QSet<int> routeNodes;
     for (int pass : {0, 1}) {
         for (int i = 0; i < int(db.graph.roads.size()); ++i) {
-            bool selected = std::find(active.begin(), active.end(), i) != active.end();
+            bool selected = markedRoad >= 0 ? markedRoad == i :
+                std::find(active.begin(), active.end(), i) != active.end();
             if (selected != pass) continue;
             auto road = db.graph.roads[i];
             if (selected) {
@@ -201,6 +209,7 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
             painter->setPen(
                 QPen(selected ? route : QColor("#a6afbd"), selected ? 5 : 2, Qt::SolidLine, Qt::RoundCap));
             painter->drawLine(line);
+            if (showSupply) continue;
             const auto value = QString::number(showRisk ? road.risk : road.length);
             auto scale = transform().m11();
             font.setPixelSize(std::max(14, int(std::ceil(12 / scale))));
@@ -242,6 +251,11 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
             fill = blue;
             text = Qt::white;
         }
+        if (source == i || (markedRoad >= 0 && routeNodes.contains(i))) {
+            border = route;
+            fill = route;
+            text = Qt::white;
+        }
         painter->setPen(QPen(border, routeNodes.contains(i) || start || end || focused ? 2.5 : 1.4));
         painter->setBrush(fill);
         painter->drawRoundedRect(box, 7, 7);
@@ -249,7 +263,19 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
         font.setBold(true);
         painter->setFont(font);
         painter->setPen(text);
-        painter->drawText(box, Qt::AlignCenter, painter->fontMetrics().elidedText(db.name(i), Qt::ElideRight, 78));
+        if (showSupply) {
+            font.setPixelSize(15);
+            painter->setFont(font);
+            painter->drawText(box.adjusted(0, 1, 0, -20), Qt::AlignCenter,
+                              painter->fontMetrics().elidedText(db.name(i), Qt::ElideRight, 78));
+            font.setPixelSize(13);
+            font.setBold(false);
+            painter->setFont(font);
+            painter->drawText(box.adjusted(0, 21, 0, 0), Qt::AlignCenter,
+                              QString("%1 份").arg(db.graph.regions[i].supply));
+        } else {
+            painter->drawText(box, Qt::AlignCenter, painter->fontMetrics().elidedText(db.name(i), Qt::ElideRight, 78));
+        }
 
         if (start || end) {
             auto drawBadge = [&](const QString &text, qreal xOffset) {

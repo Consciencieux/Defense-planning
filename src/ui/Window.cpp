@@ -29,33 +29,17 @@ Window::Window(Store &store, QWidget *parent) : QDialog(parent), db(store) {
         addPage("研究员管理", new ManagementPage(db, Users));
         addPage("使用日志", new ManagementPage(db, Logs));
     } else {
-        planning = new PlanningPage(db);
-        addPage("路网规划", planning);
-        addPage("地域管理", new ManagementPage(db, Regions));
-        addPage("道路管理", new ManagementPage(db, Roads));
+        navLayout->addWidget(Ui::label("路网规划", "sectionTitle"));
+        stack->addWidget(new PlanningPage(db, navLayout));
     }
     for (auto *page : stack->findChildren<ManagementPage *>()) {
         managementPages << page;
         connect(page, &ManagementPage::changed, this, &Window::refreshData);
     }
-    if (planning) {
-        connect(planning, &PlanningPage::editRegionRequested, this, [this](int index) {
-            if (editRecord(this, db, Regions, index)) refreshData();
-        });
-        connect(planning, &PlanningPage::manageRegionsRequested, this,
-                [this] { navigation->button(1)->click(); });
-    }
-    connect(navigation, &QButtonGroup::idClicked, this, [this](int index) {
-        if (planning && stack->currentWidget() == planning && index != stack->currentIndex() &&
-            !planning->leave()) {
-            navigation->button(stack->currentIndex())->setChecked(true);
-            return;
-        }
-        stack->setCurrentIndex(index);
-    });
-    navigation->button(0)->setChecked(true);
+    connect(navigation, &QButtonGroup::idClicked, stack, &QStackedWidget::setCurrentIndex);
+    if (db.admin) navigation->button(0)->setChecked(true);
     navLayout->addStretch();
-    auto account = Ui::label(db.demo ? db.account : (db.admin ? "管理员 · " : "研究员 · ") + db.account, "muted");
+    auto account = Ui::label(db.account, "muted");
     account->setTextFormat(Qt::PlainText);
     account->setMaximumWidth(250);
     account->setToolTip(account->text());
@@ -69,9 +53,15 @@ Window::Window(Store &store, QWidget *parent) : QDialog(parent), db(store) {
 void Window::refreshData() {
     for (auto *page : managementPages)
         page->refresh();
-    if (planning) planning->resetMap();
 }
 
-void Window::done(int code) {
-    if (!planning || planning->leave()) QDialog::done(code);
+void Window::keyPressEvent(QKeyEvent *event) {
+    if (event->key() == Qt::Key_Escape) {
+        auto *page = qobject_cast<PlanningPage *>(stack->currentWidget());
+        if (page && page->connecting()) {
+            page->cancelConnection();
+            return;
+        }
+    }
+    QDialog::keyPressEvent(event);
 }

@@ -1,3 +1,4 @@
+#include "Manage.h"
 #include "Planning.h"
 #include "Controls.h"
 #include <algorithm>
@@ -14,12 +15,11 @@ QString noBreak(QString text) {
 }
 } // namespace
 
-PlanningPage::PlanningPage(Store &store, QWidget *parent) : QWidget(parent), db(store) {
+PlanningPage::PlanningPage(Store &store, QHBoxLayout *tasks, QWidget *parent) : QWidget(parent), db(store) {
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(20, 6, 20, 12);
     outer->setSpacing(12);
-    auto *tasks = new QHBoxLayout;
-    tasks->setSpacing(8);
+    tasks->addSpacing(16);
     taskGroup = new QButtonGroup(this);
     const QStringList taskNames{"路径查询", "道路建设", "军营选址"};
     for (int i = 0; i < taskNames.size(); ++i) {
@@ -30,8 +30,6 @@ PlanningPage::PlanningPage(Store &store, QWidget *parent) : QWidget(parent), db(
         tasks->addWidget(b);
     }
     taskGroup->button(0)->setChecked(true);
-    tasks->addStretch();
-    outer->addLayout(tasks);
 
     auto *body = new QHBoxLayout;
     body->setSpacing(18);
@@ -42,20 +40,19 @@ PlanningPage::PlanningPage(Store &store, QWidget *parent) : QWidget(parent), db(
     mapBox->setContentsMargins(0, 0, 0, 0);
     mapBox->setSpacing(0);
     mapHint = Ui::label("", "muted");
-    layoutButton = Ui::button("调整布局");
-    layoutButton->setProperty("tool", true);
-    layoutButton->setCheckable(true);
-    cancelLayoutButton = Ui::button("取消");
-    cancelLayoutButton->setProperty("tool", true);
-    cancelLayoutButton->hide();
+    display = new QComboBox;
+    display->addItems({"道路里程（里）", "道路危险值", "地域补给"});
+    display->setAccessibleName("地图标注");
+    cancelRoad = Ui::button("取消连路");
+    cancelRoad->hide();
     auto *out = Ui::button("−"), *in = Ui::button("＋"), *fit = Ui::button("全图");
     out->setAccessibleName("缩小地图");
     in->setAccessibleName("放大地图");
     auto *mapTools = new QHBoxLayout;
     mapTools->setContentsMargins(0, 0, 0, 8);
     mapTools->setSpacing(8);
-    mapTools->addWidget(layoutButton);
-    mapTools->addWidget(cancelLayoutButton);
+    mapTools->addWidget(display);
+    mapTools->addWidget(cancelRoad);
     mapTools->addStretch();
     mapTools->addWidget(out);
     mapTools->addWidget(in);
@@ -66,12 +63,9 @@ PlanningPage::PlanningPage(Store &store, QWidget *parent) : QWidget(parent), db(
     auto *mapFooter = new QHBoxLayout;
     mapFooter->setContentsMargins(14, 9, 14, 10);
     mapLegend = Ui::label("", "muted");
-    edgeMetric = Ui::label("", "muted");
     mapFooter->addWidget(mapLegend);
     mapFooter->addStretch();
     mapFooter->addWidget(mapHint);
-    mapFooter->addStretch();
-    mapFooter->addWidget(edgeMetric);
     mapBox->addLayout(mapFooter);
     body->addWidget(mapCard, 1);
 
@@ -151,11 +145,13 @@ PlanningPage::PlanningPage(Store &store, QWidget *parent) : QWidget(parent), db(
     emptyHint = Ui::label("暂无地域数据", "sectionTitle");
     emptyHint->hide();
     side->addWidget(emptyHint);
-    emptyAction = Ui::button("前往地域管理", "primary");
+    emptyAction = Ui::button("新增地域", "primary");
     emptyAction->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     emptyAction->hide();
     side->addWidget(emptyAction);
-    connect(emptyAction, &QPushButton::clicked, this, &PlanningPage::manageRegionsRequested);
+    connect(emptyAction, &QPushButton::clicked, this, [this] {
+        if (editRecord(this, db, Regions, -1, atlas->sceneRect().center())) resetMap();
+    });
 
     solve = Ui::button("开始规划", "primary");
     side->addWidget(solve);
@@ -203,8 +199,7 @@ PlanningPage::PlanningPage(Store &store, QWidget *parent) : QWidget(parent), db(
     });
     connect(metricGroup, &QButtonGroup::idToggled, this, [this](int, bool on) {
         if (!on) return;
-        atlas->showRisk = mode() == Risk;
-        edgeMetric->setText(atlas->showRisk ? "道路危险值" : "道路里程（里）");
+        display->setCurrentIndex(mode() == Risk ? 1 : 0);
         clearResult();
     });
     connect(from, &QComboBox::currentIndexChanged, this, [this] {
@@ -250,20 +245,29 @@ PlanningPage::PlanningPage(Store &store, QWidget *parent) : QWidget(parent), db(
     connect(out, &QPushButton::clicked, this, [this] { atlas->zoom(.8); });
     connect(in, &QPushButton::clicked, this, [this] { atlas->zoom(1.25); });
     connect(fit, &QPushButton::clicked, atlas, &Atlas::fit);
-    connect(layoutButton, &QPushButton::toggled, this, [this](bool checked) {
-        if (checked) {
-            layoutDirty = false;
-            layoutButton->setText("保存布局");
-            cancelLayoutButton->show();
-            mapHint->setText("拖动地域调整位置");
-            atlas->setLayoutEditing(true);
-        } else {
-            finishLayout(true);
-        }
+    connect(display, &QComboBox::currentIndexChanged, this, [this](int index) {
+        atlas->showRisk = index == 1;
+        atlas->showSupply = index == 2;
+        atlas->viewport()->update();
     });
-    connect(cancelLayoutButton, &QPushButton::clicked, this, &PlanningPage::cancelLayout);
+    connect(cancelRoad, &QPushButton::clicked, this, &PlanningPage::cancelConnection);
     atlas->select = [this](int index) {
-        if (layoutButton->isChecked()) return;
+        if (atlas->source >= 0) {
+            int source = atlas->source;
+            if (source == index) {
+                mapHint->setText("请选择另一个地域");
+                return;
+            }
+            for (auto road : db.graph.roads) {
+                if (std::minmax(road.a, road.b) == std::minmax(source, index)) {
+                    mapHint->setText("两地已有道路，请选择其他地域");
+                    return;
+                }
+            }
+            cancelConnection();
+            if (editRecord(this, db, Roads, -1, {}, source, index)) resetMap();
+            return;
+        }
         if (task() == 2) {
             auto *item = choices->item(index);
             item->setSelected(!item->isSelected());
@@ -273,8 +277,17 @@ PlanningPage::PlanningPage(Store &store, QWidget *parent) : QWidget(parent), db(
             mapHint->setText(pickStart ? "" : "请选择终点");
         }
     };
-    atlas->relocate = [this](int) { layoutDirty = true; };
-    atlas->editRegion = [this](int index) { emit editRegionRequested(index); };
+    atlas->relocate = [this](int) {
+        Store data = db;
+        data.positions = atlas->draft;
+        if (auto error = data.save("调整地图布局"); !error.isEmpty())
+            QMessageBox::warning(this, "保存失败", error);
+        else
+            db = std::move(data);
+    };
+    atlas->context = [this](int node, int road, QPointF point, QPoint global) {
+        mapMenu(node, road, point, global);
+    };
     setTask(0);
     resetMap();
 }
@@ -291,10 +304,9 @@ Mode PlanningPage::mode() const {
 
 void PlanningPage::setTask(int index) {
     inputStack->setCurrentIndex(index);
-    if (!layoutButton->isChecked()) mapHint->clear();
+    cancelConnection();
     pickStart = true;
-    atlas->showRisk = mode() == Risk;
-    edgeMetric->setText(atlas->showRisk ? "道路危险值" : "道路里程（里）");
+    display->setCurrentIndex(index == 2 ? 2 : mode() == Risk ? 1 : 0);
     clearResult();
 }
 
@@ -324,7 +336,7 @@ void PlanningPage::updateEmptyState() {
     solve->setVisible(!empty);
     emptyHint->setVisible(empty);
     emptyAction->setVisible(empty);
-    layoutButton->setEnabled(!empty);
+    display->setEnabled(!empty);
 }
 
 void PlanningPage::updateSelection() {
@@ -390,7 +402,7 @@ void PlanningPage::compute() {
     int start = from->currentIndex(), end = to->currentIndex();
     Mode currentMode = mode();
     if (start < 0) {
-        showError("请先在地域管理中添加地域。");
+        showError("请先在地图空白处右击，新增地域。");
         return;
     }
     if (currentMode <= Supply && start == end) {
@@ -526,44 +538,61 @@ void PlanningPage::render(int index) {
     updateInputSizing();
 }
 
-bool PlanningPage::finishLayout(bool save) {
-    QSignalBlocker guard(layoutButton);
-    if (save && layoutDirty) {
-        Store candidate = db;
-        candidate.positions = atlas->draft;
-        if (auto error = candidate.save("调整地图布局"); !error.isEmpty()) {
-            layoutButton->setChecked(true);
-            QMessageBox::warning(this, "保存失败", error);
-            return false;
-        }
-        db = std::move(candidate);
-    }
-    layoutDirty = false;
-    layoutButton->setChecked(false);
-    layoutButton->setText("调整布局");
-    atlas->setLayoutEditing(false);
-    atlas->viewport()->update();
-    cancelLayoutButton->hide();
+void PlanningPage::cancelConnection() {
+    atlas->source = -1;
+    cancelRoad->hide();
     mapHint->clear();
-    return true;
+    atlas->viewport()->update();
 }
-void PlanningPage::cancelLayout() { finishLayout(false); }
-bool PlanningPage::leave() {
-    timer.stop();
-    play->setText("回放");
-    if (!layoutButton->isChecked()) return true;
-    if (!layoutDirty) return finishLayout(false);
-    QMessageBox box(QMessageBox::Question, "地图布局", "保存地域位置的更改？", QMessageBox::NoButton, this);
-    auto save = box.addButton("保存", QMessageBox::AcceptRole);
-    auto discard = box.addButton("放弃更改", QMessageBox::DestructiveRole);
-    box.addButton("取消", QMessageBox::RejectRole);
-    box.exec();
-    if (box.clickedButton() == save) return finishLayout(true);
-    if (box.clickedButton() == discard) return finishLayout(false);
-    return false;
+
+void PlanningPage::mapMenu(int node, int road, QPointF point, QPoint global) {
+    if (atlas->source >= 0) {
+        cancelConnection();
+        return;
+    }
+    QMenu menu(this);
+    if (node < 0 && road < 0) {
+        auto *add = menu.addAction("新增地域");
+        if (menu.exec(global) != add) return;
+        QPointF location(qBound(48., point.x(), 872.), qBound(36., point.y(), 580.));
+        for (auto other : db.positions) {
+            if (qAbs(other.x() - location.x()) < 86 && qAbs(other.y() - location.y()) < 48) {
+                QToolTip::showText(global, "离已有地域太近，请换个位置", atlas);
+                return;
+            }
+        }
+        if (editRecord(this, db, Regions, -1, location)) resetMap();
+        return;
+    }
+    Kind kind = node >= 0 ? Regions : Roads;
+    int index = node >= 0 ? node : road;
+    QAction *link = nullptr;
+    if (node >= 0) {
+        link = menu.addAction("新增道路");
+        link->setEnabled(db.graph.adj[node].size() + 1 < db.graph.regions.size());
+    }
+    auto *edit = menu.addAction(node >= 0 ? "编辑地域" : "编辑道路");
+    auto *remove = menu.addAction(node >= 0 ? "删除地域" : "删除道路");
+    auto *action = menu.exec(global);
+    if (!action) return;
+    if (action == link) {
+        atlas->source = node;
+        cancelRoad->show();
+        mapHint->setText("请选择道路终点");
+    } else if (action == edit) {
+        if (editRecord(this, db, kind, index)) resetMap();
+    } else if (action == remove && removeMapRecord(this, db, kind, index)) {
+        resetMap(node);
+    }
 }
-void PlanningPage::resetMap() {
-    cancelLayout();
+
+void PlanningPage::resetMap(int removed) {
+    cancelConnection();
+    auto previous = [removed](int i) { return i + (removed >= 0 && i >= removed); };
+    int start = from->currentIndex(), end = to->currentIndex();
+    QSet<int> selected;
+    for (auto *item : choices->selectedItems()) selected.insert(choices->row(item));
+    int oldCount = choices->count();
     QSignalBlocker a(from), b(to), c(choices);
     from->clear();
     to->clear();
@@ -572,9 +601,12 @@ void PlanningPage::resetMap() {
         from->addItem(db.name(i));
         to->addItem(db.name(i));
         choices->addItem(db.name(i));
-        if (i < 5) choices->item(i)->setSelected(true);
+        int old = previous(i);
+        if (old == start) from->setCurrentIndex(i);
+        if (old == end) to->setCurrentIndex(i);
+        choices->item(i)->setSelected(oldCount ? selected.contains(old) : i < 5);
     }
-    to->setCurrentIndex(to->count() - 1);
+    if (end < 0 || end == removed || oldCount == 1) to->setCurrentIndex(to->count() - 1);
     pickStart = true;
     clearResult();
     updateEmptyState();

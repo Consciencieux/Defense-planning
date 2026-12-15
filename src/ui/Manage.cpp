@@ -4,14 +4,8 @@
 
 namespace {
 const QStringList nouns{"地域", "道路", "研究员", "日志"};
-const QList<QStringList> headers{{"地名", "补给（份）", "相连道路数"},
-                                 {"地域一", "地域二", "里程（里）", "危险值"},
-                                 {"账号", "姓名", "性别", "年龄", "籍贯"},
-                                 {"时间", "账号", "操作"}};
-
 bool numericColumn(Kind kind, int column) {
-    return (kind == Regions && column > 0) || (kind == Roads && column > 1) ||
-           (kind == Users && column == 3);
+    return kind == Users && column == 3;
 }
 
 bool persist(QWidget *parent, Store &db, Store data, const QString &event) {
@@ -67,13 +61,15 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
     outer->addLayout(header);
 
     content = new QStackedWidget;
-    table = new QTableWidget(0, headers[kind].size());
-    table->setHorizontalHeaderLabels(headers[kind]);
+    QStringList columns = kind == Users ? QStringList{"账号", "姓名", "性别", "年龄", "籍贯"}
+                                        : QStringList{"时间", "账号", "操作"};
+    table = new QTableWidget(0, columns.size());
+    table->setHorizontalHeaderLabels(columns);
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setSelectionMode(QAbstractItemView::SingleSelection);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table->verticalHeader()->hide();
-    table->verticalHeader()->setDefaultSectionSize(44);
+    table->verticalHeader()->setDefaultSectionSize(36);
     table->setShowGrid(false);
     table->setAlternatingRowColors(true);
     table->setFocusPolicy(Qt::StrongFocus);
@@ -96,20 +92,7 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
     outer->addWidget(content, 1);
 
     auto *headerView = table->horizontalHeader();
-    if (kind == Regions) {
-        headerView->setSectionResizeMode(0, QHeaderView::Stretch);
-        headerView->setSectionResizeMode(1, QHeaderView::Fixed);
-        headerView->setSectionResizeMode(2, QHeaderView::Fixed);
-        table->setColumnWidth(1, 160);
-        table->setColumnWidth(2, 160);
-    } else if (kind == Roads) {
-        headerView->setSectionResizeMode(0, QHeaderView::Stretch);
-        headerView->setSectionResizeMode(1, QHeaderView::Stretch);
-        for (int column : {2, 3}) {
-            headerView->setSectionResizeMode(column, QHeaderView::Fixed);
-            table->setColumnWidth(column, 140);
-        }
-    } else if (kind == Users) {
+    if (kind == Users) {
         for (int column = 0; column < 5; ++column)
             headerView->setSectionResizeMode(column, QHeaderView::Fixed);
         headerView->setSectionResizeMode(4, QHeaderView::Stretch);
@@ -134,9 +117,7 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
 
     connect(addButton, &QPushButton::clicked, this, [this] {
         if (!editRecord(this, db, kind, -1)) return;
-        int newRecord = kind == Regions ? db.graph.regions.size() - 1
-                        : kind == Roads ? db.graph.roads.size() - 1
-                                        : db.users.size() - 1;
+        int newRecord = db.users.size() - 1;
         refresh();
         if (newRecord >= 0) selectRecord(newRecord);
         emit changed();
@@ -199,14 +180,7 @@ void ManagementPage::refresh() {
             table->setItem(row, column, cell);
         }
     };
-    auto &graph = db.graph;
-    if (kind == Regions) {
-        for (int i = 0; i < int(graph.regions.size()); ++i)
-            insert({db.name(i), QString::number(graph.regions[i].supply), QString::number(graph.adj[i].size())});
-    } else if (kind == Roads) {
-        for (auto road : graph.roads)
-            insert({db.name(road.a), db.name(road.b), QString::number(road.length), QString::number(road.risk)});
-    } else if (kind == Users) {
+    if (kind == Users) {
         for (int i = 0; i < db.users.size(); ++i) {
             auto user = db.users[i];
             if (user["admin"].toBool()) continue;
@@ -269,7 +243,6 @@ void ManagementPage::removeCurrent() {
     int index = recordIndex(row);
     if (row < 0 || index < 0) return;
     QString name = table->item(row, 0)->text();
-    if (kind == Roads) name += " 至 " + table->item(row, 1)->text();
     if (kind == Users) name = table->item(row, 1)->text() + "（" + name + "）";
     QString message;
     if (kind == Logs) {
@@ -279,14 +252,34 @@ void ManagementPage::removeCurrent() {
                   "\n账号：" + table->item(row, 1)->text() + "\n操作：" + event;
     } else {
         message = "确定删除" + nouns[kind] + "“" + name + "”吗？";
-        if (kind == Regions) {
-            int roads = db.graph.adj[index].size();
-            if (roads > 0)
-                message += QString("\n与该地域相连的 %1 条道路也会删除。").arg(roads);
-        }
     }
     if (!confirmDelete(this, message)) return;
 
+    Store data = db;
+    if (kind == Users) {
+        data.users.removeAt(index);
+    } else {
+        data.logs.removeAt(index);
+    }
+    if (persist(this, db, data, kind == Logs ? QString() : "删除" + nouns[kind] + " " + name)) {
+        refresh();
+        emit changed();
+    }
+}
+
+bool removeMapRecord(QWidget *parent, Store &db, Kind kind, int index) {
+    QString name;
+    int count = 0;
+    if (kind == Regions) {
+        name = db.name(index);
+        count = db.graph.adj[index].size();
+    } else {
+        auto road = db.graph.roads[index];
+        name = db.name(road.a) + " 至 " + db.name(road.b);
+    }
+    QString message = "删除" + nouns[kind] + "“" + name + "”？";
+    if (count) message += QString("\n同时删除相连的 %1 条道路。").arg(count);
+    if (!confirmDelete(parent, message)) return false;
     Store data = db;
     auto &graph = data.graph;
     if (kind == Regions) {
@@ -299,19 +292,12 @@ void ManagementPage::removeCurrent() {
         }
     } else if (kind == Roads) {
         graph.roads.erase(graph.roads.begin() + index);
-    } else if (kind == Users) {
-        data.users.removeAt(index);
-    } else {
-        data.logs.removeAt(index);
     }
     graph.build();
-    if (persist(this, db, data, kind == Logs ? QString() : "删除" + nouns[kind] + " " + name)) {
-        refresh();
-        emit changed();
-    }
+    return persist(parent, db, data, "删除" + nouns[kind] + " " + name);
 }
 
-bool editRecord(QWidget *parent, Store &db, Kind kind, int row) {
+bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location, int first, int second) {
     bool create = row < 0;
     QDialog dialog(parent);
     dialog.setWindowTitle((create ? "新增" : "编辑") + nouns[kind]);
@@ -324,7 +310,7 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row) {
     form->setHorizontalSpacing(16);
     form->setVerticalSpacing(13);
     if (kind == Logs) {
-        auto *context = Ui::label(db.logs[row]["time"].toString() + " · " + db.logs[row]["account"].toString(),
+        auto *context = Ui::label(db.logs[row]["time"].toString() + "  " + db.logs[row]["account"].toString(),
                                   "muted");
         context->setTextInteractionFlags(Qt::TextSelectableByMouse);
         outer->addWidget(context);
@@ -374,19 +360,6 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row) {
             Region region{item.toStdString(), supply->value()};
             if (create) {
                 graph.regions.push_back(region);
-                double best = -1;
-                QPointF location;
-                for (int x = 90; x <= 850; x += 55) {
-                    for (int y = 80; y <= 560; y += 45) {
-                        double distance = 1000;
-                        for (auto point : data.positions)
-                            distance = qMin(distance, QLineF(point, QPointF(x, y)).length());
-                        if (distance > best) {
-                            best = distance;
-                            location = {double(x), double(y)};
-                        }
-                    }
-                }
                 data.positions.append(location);
             } else {
                 graph.regions[row] = region;
@@ -401,8 +374,8 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row) {
             QMessageBox::information(parent, "新增道路", "请先添加至少两个地域。");
             return false;
         }
-        auto road = create ? Road{0, 1, 1, 0} : graph.roads[row];
-        auto *a = combo("地域一", names, road.a), *b = combo("地域二", names, road.b);
+        auto road = create ? Road{first, second, 1, 0} : graph.roads[row];
+        auto *a = combo("起点", names, road.a), *b = combo("终点", names, road.b);
         auto *length = number("里程（里）", road.length, 1), *risk = number("危险值", road.risk, 0);
         apply = [&, a, b, length, risk]() -> QString {
             Road value{a->currentIndex(), b->currentIndex(), length->value(), risk->value()};

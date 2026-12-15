@@ -11,11 +11,12 @@ class PlanningPage : public QWidget {
     QStackedWidget *inputStack;
     QComboBox *from, *to;
     QListWidget *choices;
-    QLabel *candidateCount, *mapHint, *mapLegend, *edgeMetric, *siteCriterion;
+    QLabel *candidateCount, *mapHint, *mapLegend, *siteCriterion;
+    QComboBox *display;
     QLabel *emptyHint;
     QLabel *resultName, *resultValue, *resultHint, *method, *detail;
     QScrollArea *resultScroll;
-    QPushButton *solve, *advancedToggle, *play, *next, *layoutButton, *cancelLayoutButton, *emptyAction;
+    QPushButton *solve, *advancedToggle, *play, *next, *cancelRoad, *emptyAction;
     QWidget *advancedArea, *bottomFill;
     QVBoxLayout *sideLayout = nullptr;
     QTimer timer;
@@ -23,7 +24,6 @@ class PlanningPage : public QWidget {
     int frame = -1;
     int generation = 0;
     bool pickStart = true;
-    bool layoutDirty = false;
     std::jthread worker;
 
     Mode mode() const;
@@ -37,17 +37,13 @@ class PlanningPage : public QWidget {
     void compute();
     void render(int);
     void step();
-    bool finishLayout(bool);
+    void mapMenu(int, int, QPointF, QPoint);
+    void resetMap(int removed = -1);
     void logResult();
 
-  signals:
-    void editRegionRequested(int);
-    void manageRegionsRequested();
-
   public:
-    explicit PlanningPage(Store &, QWidget *parent = nullptr);
+    bool connecting() const { return atlas->source >= 0; }
+    void cancelConnection();
+    PlanningPage(Store &, QHBoxLayout *, QWidget *parent = nullptr);
     ~PlanningPage();
-    void resetMap();
-    bool leave();
-    void cancelLayout();
 };
