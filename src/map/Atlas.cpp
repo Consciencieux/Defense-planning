@@ -44,7 +44,7 @@ void Atlas::contextMenuEvent(QContextMenuEvent *e) {
     int i = hit(mapToScene(e->pos()));
     if (i < 0) return;
     QMenu menu(this);
-    auto action = menu.addAction("编辑地域 · " + db.name(i));
+    auto action = menu.addAction("编辑地域");
     if (menu.exec(e->globalPos()) == action) editRegion(i);
 }
 void Atlas::mouseMoveEvent(QMouseEvent *e) {
@@ -65,13 +65,13 @@ void Atlas::mouseMoveEvent(QMouseEvent *e) {
     int i = hit(p);
     QString tip;
     if (i >= 0)
-        tip = db.name(i) + "  ·  补给 " + QString::number(db.graph.regions[i].supply);
+        tip = db.name(i) + QString("\n补给 %1 份").arg(db.graph.regions[i].supply);
     else
         for (auto road : db.graph.roads) {
             auto a = db.positions[road.a], v = db.positions[road.b] - a;
             auto k = qBound(0., QPointF::dotProduct(p - a, v) / qMax(1., QPointF::dotProduct(v, v)), 1.);
             if (QLineF(p, a + k * v).length() < 10) {
-                tip = QString("%1 — %2    %3 里    危险 %4")
+                tip = QString("%1 至 %2\n里程 %3 里\n危险值 %4")
                           .arg(db.name(road.a), db.name(road.b))
                           .arg(road.length)
                           .arg(road.risk);
@@ -166,9 +166,6 @@ void Atlas::drawBackground(QPainter *p, const QRectF &area) {
         QRectF box(c - QPointF(40, 21), QSizeF(80, 42));
         bool marked = focusNode == i || chosen.contains(i);
         auto color = marked ? red : ink;
-        p->setPen(Qt::NoPen);
-        p->setBrush(QColor(40, 60, 45, 35));
-        p->drawRoundedRect(box.translated(0, 4), 9, 9);
         p->setPen(QPen(lit.contains(i) ? red : color, lit.contains(i) ? 3 : 1.5));
         p->setBrush(marked ? red : lit.contains(i) ? ink : QColor("#fffcf2"));
         p->drawRoundedRect(box, 9, 9);

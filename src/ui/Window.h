@@ -8,6 +8,9 @@ class Window : public QDialog {
     Store &db;
     Atlas *atlas = nullptr;
     QComboBox *mode, *from, *to;
+    QWidget *side;
+    QLabel *weights;
+    QScrollArea *scroll;
     QListWidget *choices;
     QLabel *summary, *detail, *legend, *method;
     QPushButton *solve, *play, *next;

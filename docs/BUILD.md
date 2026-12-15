@@ -1,9 +1,10 @@
-# 从源码运行和打包
-需要支持 C++20 的编译器、CMake 3.22 或更高版本和 Qt 6 的 Widgets、Network 模块。开发时使用 Qt 6.12.1。
+# 构建指南
+
+项目使用 CMake 3.22 或更高版本、支持 C++20 的编译器和标准库，以及 Qt 6 的 Widgets、Network 模块。开发环境使用 Qt 6.12.1。以下命令均在项目根目录执行。
 
 ## macOS
 
-在项目根目录执行以下命令。使用 Homebrew 安装的 Qt 时，CMake 可自动查找框架。
+安装 Xcode 命令行工具后，使用 Homebrew 安装依赖并编译程序。
 
 ```sh
 brew install cmake qtbase
@@ -13,17 +14,17 @@ ctest --test-dir build --output-on-failure
 open build/Dazhou.app
 ```
 
-需要复制到其他 Mac 时，可在构建目录外的副本中打包运行库。目标 Mac 需支持相应的处理器架构和系统版本。
+如需在其他 Mac 上运行，可将 Qt 运行库打包到应用副本中。目标 Mac 的处理器架构和系统版本须与该应用兼容。
 
 ```sh
-ditto build/Dazhou.app dist/Dazhou.app
-macdeployqt dist/Dazhou.app
-codesign --force --deep --sign - dist/Dazhou.app
+ditto build/Dazhou.app build/release/Dazhou.app
+macdeployqt build/release/Dazhou.app
+codesign --force --deep --sign - build/release/Dazhou.app
 ```
 
 ## Windows
 
-在 Visual Studio 的 x64 开发者 PowerShell 中使用 MSVC 版 Qt。按实际安装目录设置 Qt 路径。
+安装 MSVC 版 Qt，在 Visual Studio 的 x64 开发者 PowerShell 中将 `$qt` 设为实际安装目录。
 
 ```powershell
 $qt = "C:/Qt/6.12.1/msvc2022_64"
@@ -34,6 +35,23 @@ ctest --test-dir build -C Release --output-on-failure
 & "./build/Release/Dazhou.exe"
 ```
 
-## 本地文件
+部署时复制整个 Release 目录，保留 Qt 动态库及 platforms 子目录。
 
-初始数据和样式随程序编译。首次运行在用户数据目录创建 dazhou.json。macOS 位于 ~/Library/Application Support/Dazhou，Windows 位于 %APPDATA%/Dazhou。备份时退出程序，复制该文件即可。
+## 算法测试
+
+CTest 运行 [planning.cpp](../tests/planning.cpp)。测试图有四个地域。从 A 到 D 的最短距离为 2，最小危险值为 1，最多补给为 14。连接全图的最小总里程为 4。候选地为 A、C、D 时，允许经 B 中转，最小距离总和为 5。清空道路后，五种规划都应返回无解。
+
+界面中的[规划实例](DEMO.md)使用初始地图，包含 12 个地域和 23 条道路。
+
+## 常见构建错误
+
+| 现象 | 处理方法 |
+| --- | --- |
+| CMake 找不到 Qt6Config.cmake | 给配置命令追加 `-DCMAKE_PREFIX_PATH="Qt 安装目录"`，指定包含 `lib/cmake/Qt6` 的目录 |
+| 编译器找不到 stop_token 或 jthread | 检查 CMake 选中的编译器和标准库是否支持这两个 C++20 特性 |
+| CTest 找不到测试 | 配置时加上 `-DBUILD_TESTING=ON` 并重新构建。多配置工程还需指定与构建时一致的配置 |
+| Windows 缺少 Qt 动态库或平台插件 | 使用构建时同一套 Qt 的 windeployqt 重新部署 |
+
+## 源码打包
+
+保留根目录的 CMakeLists.txt、README.md、CHANGELOG.md，以及 src、resources、data、tests 和 docs 目录。CMake 会把初始地图、样式和下拉箭头编入应用。构建目录、[个人存档](DATA.md)和 IDE 缓存无需打包。

@@ -25,7 +25,7 @@ bool Store::login(QString id, QString password) {
     return false;
 }
 QString Store::load() {
-    bool fresh = !QFile::exists(path());
+    bool fresh = demo || !QFile::exists(path());
     QFile file(fresh ? ":/data/atlas.json" : path());
     if (!file.open(QIODevice::ReadOnly)) return file.errorString();
     auto obj = QJsonDocument::fromJson(file.readAll()).object();
@@ -77,6 +77,7 @@ QString Store::save(QString event) {
         logs.prepend(QJsonObject{{"time", QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss")},
                                  {"account", account},
                                  {"event", event}});
+    if (demo) return {};
     QJsonArray regions, roads, accounts, history;
     for (int i = 0; i < positions.size(); ++i) {
         auto p = positions[i];

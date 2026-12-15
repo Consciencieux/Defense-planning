@@ -7,6 +7,7 @@
 struct Store {
     Graph graph;
     QList<QPointF> positions;
+    bool demo = false;
     QList<QJsonObject> users, logs;
     QString account;
     bool admin = false;

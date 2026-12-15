@@ -1,7 +1,7 @@
 #include "Window.h"
 
 static const QStringList nouns{"地域", "道路", "研究员", "日志"};
-static const QList<QStringList> headers{{"地名", "补给", "相邻道路"},
+static const QList<QStringList> headers{{"地名", "补给（份）", "相连道路数"},
                                         {"地域一", "地域二", "里程（里）", "危险值"},
                                         {"账号", "姓名", "性别", "年龄", "籍贯"},
                                         {"时间", "账号", "操作"}};
@@ -70,7 +70,8 @@ QWidget *Window::manage(Kind kind) {
             for (auto l : db.logs)
                 insert({l["time"].toString(), l["account"].toString(), l["event"].toString()});
         int n = table->rowCount();
-        title->setText(nouns[kind] + QString("  ·  %1").arg(n));
+        static const QStringList counts{"%1 个地域", "%1 条道路", "%1 名研究员", "%1 条记录"};
+        title->setText(counts[kind].arg(n));
         if (n) table->selectRow(qBound(0, row, n - 1));
         change->setEnabled(n > 0);
         remove->setEnabled(n > 0);
@@ -222,9 +223,10 @@ bool Window::edit(Kind kind, int row) {
         auto home = field("籍贯", u["home"].toString());
         apply = [&, id, password, name, gender, age, home, u]() mutable -> QString {
             item = id->text().trimmed();
-            if (item.isEmpty() || name->text().trimmed().isEmpty() || home->text().trimmed().isEmpty() ||
-                (create && password->text().isEmpty()))
-                return "请填写完整资料";
+            if (item.isEmpty()) return "请输入账号";
+            if (create && password->text().isEmpty()) return "请输入密码";
+            if (name->text().trimmed().isEmpty()) return "请输入姓名";
+            if (home->text().trimmed().isEmpty()) return "请输入籍贯";
             for (int i = 0; i < data.users.size(); ++i)
                 if ((create || i != row + 1) && data.users[i]["id"] == item) return "账号已存在";
             u["id"] = item;

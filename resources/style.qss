@@ -2,14 +2,10 @@ QWidget { font-size: 14px; color: #203f3c; }
 QDialog, QTabWidget::pane, QTabBar, QScrollArea, QScrollArea QWidget { background: #fafbf7; border: 0; }
 QFrame#head { background: #153f3c; }
 #head QLabel { color: #f9f5e7; }
-QLabel#brand { font-size: 19px; font-weight: bold; }
 QLabel#title { font-size: 23px; font-weight: bold; padding-bottom: 7px; }
 QLabel#muted { color: #54716c; font-size: 13px; }
 QLabel#result { color: #ac432c; font-size: 18px; font-weight: bold; padding-top: 8px; }
 QLabel#error, QPushButton#danger { color: #b0402b; }
-QTabBar::tab { padding: 13px 25px; color: #536a62; border-bottom: 3px solid transparent; }
-QTabBar::tab:selected { color: #114e43; font-weight: bold; border-bottom: 3px solid #b54b34; }
-QTabBar::tab:hover { background: #e9ede6; }
 QPushButton { background: #fff; border: 1px solid #cbd7cf; padding: 8px 15px; border-radius: 7px; }
 QPushButton:hover { background: #e3efea; }
 QPushButton:disabled { background: #f3f5f1; color: #95a5a0; }
@@ -25,8 +21,14 @@ QComboBox, QLineEdit, QSpinBox { padding: 8px; min-height: 20px; }
 QComboBox:focus, QLineEdit:focus, QSpinBox:focus { border-color: #267965; }
 QListWidget::item { padding: 5px; }
 QHeaderView::section { background: #e4ece6; color: #264b45; padding: 10px; border: 0; font-weight: bold; }
-QWidget#side { background: #fafbf7; border-left: 1px solid #d9ded5; }
 QComboBox::drop-down { border: none; width: 30px; }
 QComboBox::down-arrow { image: url(:/resources/arrow.xpm); width: 10px; height: 6px; }
 QMenu, QToolTip { background: #fffef8; color: #203f3c; border: 1px solid #cad7ce; padding: 5px; }
 QMenu::item:selected { background: #d6e9e3; }
+QTabBar::tab { background: #153f3c; color: #ceded8; border: none; padding: 18px 26px; }
+QTabBar::tab:hover { background: #235650; }
+QTabBar::tab:selected { background: #fafbf7; color: #144e45; font-weight: bold; font-size: 17px; }
+QLabel#section { font-size: 17px; font-weight: bold; }
+QLabel#result { font-size: 20px; }
+QPushButton#lookup { color: #176255; background: transparent; border: none; }
+QPushButton#lookup:hover { background: #e3efea; }
