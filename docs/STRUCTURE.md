@@ -2,6 +2,7 @@
 
 ```
 course-design/
+├── .vscode/           # VS Code 的 CMake 与 C/C++ 智能提示配置
 ├── CMakeLists.txt
 ├── src/
 │   ├── core/          # 地域、道路、图、用户

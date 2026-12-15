@@ -37,6 +37,12 @@ ctest --test-dir build -C Release --output-on-failure
 
 部署时复制整个 Release 目录，保留 Qt 动态库及 platforms 子目录。
 
+## VS Code
+
+仓库的 `.vscode` 只保存可跨机器共用的设置。工程的 CMake 配置会导出 `build/compile_commands.json`，C/C++ 扩展从这里读取当前机器的 Qt 头文件、库路径和编译宏，不依赖手写的 Homebrew 或本机安装路径。首次打开项目，或删除过 `build` 目录后，先执行一次上面的 CMake 配置和构建，再在 VS Code 中执行 `Developer: Reload Window`。
+
+如果问题面板仍显示找不到 Qt 头文件，检查 `build/compile_commands.json` 是否存在，并执行 `C/C++: Reset IntelliSense Database`。也可以安装 CMake Tools，在 C/C++ 扩展中使用 CMake 配置提供器；它和编译数据库都是读取 `CMakeLists.txt` 的当前配置，不需要复制本机路径。终端中的编译错误不由此配置解决，需要先检查 Qt 安装路径与 CMake 配置。
+
 ## 算法测试
 
 CTest 运行 [planning.cpp](../tests/planning.cpp)。测试图有四个地域。从 A 到 D 的最短距离为 2，最小危险值为 1，最多补给为 14。连接全图的最小总里程为 4。候选地为 A、C、D 时，允许经 B 中转，最小距离总和为 5。清空道路后，五种规划都应返回无解。
