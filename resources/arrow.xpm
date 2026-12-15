@@ -1,0 +1,11 @@
+/* XPM */
+static const char *arrow[] = {
+"10 6 2 1",
+"  c None",
+"x c #33695D",
+"xx      xx",
+"xxx    xxx",
+" xxx  xxx ",
+"  xxxxxx  ",
+"   xxxx   ",
+"    xx    "};

@@ -1,0 +1,32 @@
+QWidget { font-size: 14px; color: #203f3c; }
+QDialog, QTabWidget::pane, QTabBar, QScrollArea, QScrollArea QWidget { background: #fafbf7; border: 0; }
+QFrame#head { background: #153f3c; }
+#head QLabel { color: #f9f5e7; }
+QLabel#brand { font-size: 19px; font-weight: bold; }
+QLabel#title { font-size: 23px; font-weight: bold; padding-bottom: 7px; }
+QLabel#muted { color: #54716c; font-size: 13px; }
+QLabel#result { color: #ac432c; font-size: 18px; font-weight: bold; padding-top: 8px; }
+QLabel#error, QPushButton#danger { color: #b0402b; }
+QTabBar::tab { padding: 13px 25px; color: #536a62; border-bottom: 3px solid transparent; }
+QTabBar::tab:selected { color: #114e43; font-weight: bold; border-bottom: 3px solid #b54b34; }
+QTabBar::tab:hover { background: #e9ede6; }
+QPushButton { background: #fff; border: 1px solid #cbd7cf; padding: 8px 15px; border-radius: 7px; }
+QPushButton:hover { background: #e3efea; }
+QPushButton:disabled { background: #f3f5f1; color: #95a5a0; }
+QPushButton#primary { background: #176255; border: 0; padding: 12px; font-weight: bold; color: white; }
+QPushButton#primary:hover { background: #217768; }
+QPushButton#logout { background: #295551; border: 0; color: white; }
+QPushButton#logout:hover { background: #40746b; }
+QLineEdit, QComboBox, QSpinBox, QTableWidget, QListWidget, QComboBox QAbstractItemView {
+ background: #fff; color: #173833; border: 1px solid #c8d5cd; border-radius: 7px;
+ selection-background-color: #d6e9e3; selection-color: #124b43; alternate-background-color: #f2f6f3;
+}
+QComboBox, QLineEdit, QSpinBox { padding: 8px; min-height: 20px; }
+QComboBox:focus, QLineEdit:focus, QSpinBox:focus { border-color: #267965; }
+QListWidget::item { padding: 5px; }
+QHeaderView::section { background: #e4ece6; color: #264b45; padding: 10px; border: 0; font-weight: bold; }
+QWidget#side { background: #fafbf7; border-left: 1px solid #d9ded5; }
+QComboBox::drop-down { border: none; width: 30px; }
+QComboBox::down-arrow { image: url(:/resources/arrow.xpm); width: 10px; height: 6px; }
+QMenu, QToolTip { background: #fffef8; color: #203f3c; border: 1px solid #cad7ce; padding: 5px; }
+QMenu::item:selected { background: #d6e9e3; }
