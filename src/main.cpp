@@ -19,14 +19,24 @@ int main(int argc, char **argv) {
     }
 
     LoginDialog login(db, sample);
-    while (login.exec() == QDialog::Accepted) {
-        Store *active = login.activeStore();
-        Window window(*active);
-        int result = window.exec();
-        if (auto reason = active->save("退出登录"); !reason.isEmpty())
-            QMessageBox::warning(nullptr, "保存失败", reason);
-        if (result != QDialog::Accepted) break;
-        login.reset();
-    }
-    return 0;
+    app.setQuitOnLastWindowClosed(false);
+    QObject::connect(&login, &QDialog::rejected, &app, &QApplication::quit);
+    QObject::connect(&login, &QDialog::accepted, &app, [&] {
+        auto *active = login.activeStore();
+        auto *window = new Window(*active);
+        window->setAttribute(Qt::WA_DeleteOnClose);
+        QObject::connect(window, &QDialog::finished, &app, [&, active](int result) {
+            if (auto reason = active->save("退出登录"); !reason.isEmpty())
+                QMessageBox::warning(nullptr, "保存失败", reason);
+            if (result == QDialog::Accepted) {
+                login.reset();
+                login.show();
+            } else {
+                app.quit();
+            }
+        });
+        window->show();
+    });
+    login.show();
+    return app.exec();
 }
