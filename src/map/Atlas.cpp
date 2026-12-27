@@ -264,12 +264,17 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
     }
 
     // Place type in screen space so zooming reveals detail without magnifying labels.
-    auto text = [&](QPointF center, QString title, QFont font, QColor color) {
-        QPainterPath shape;
-        shape.addText(QPointF(), font, title);
-        shape.translate(center - shape.boundingRect().center());
-        stroke(shape, halo, 3.5);
-        p.fillPath(shape, color);
+    p.setRenderHint(QPainter::TextAntialiasing, true);
+    auto text = [&](QPointF center, const QString &title, const QFont &font, const QColor &color) {
+        const QFontMetricsF metrics(font);
+        const QPointF baseline(center.x() - metrics.horizontalAdvance(title) / 2,
+                               center.y() + (metrics.ascent() - metrics.descent()) / 2);
+        const QPointF offsets[] = {{1.5, 0}, {-1.5, 0}, {0, 1.5}, {0, -1.5}, {1.1, 1.1}, {-1.1, 1.1}, {1.1, -1.1}, {-1.1, -1.1}};
+        p.setFont(font);
+        p.setPen(QPen(halo, 0));
+        for (const auto &offset : offsets) p.drawText(baseline + offset, title);
+        p.setPen(QPen(color, 0));
+        p.drawText(baseline, title);
     };
     labels.clear();
     labels.resize(positions().size());
@@ -320,9 +325,9 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
             disk(at, radius, color);
             if (i != startNode && !emphasis && !chosen.contains(i)) disk(at, radius - 2, Qt::white);
         }
-        QFont font = p.font();
+        QFont font = QApplication::font();
+        font.setWeight(QFont::Normal);
         font.setPixelSize(selected || emphasis ? 16 : 14);
-        font.setWeight(selected || emphasis ? QFont::DemiBold : QFont::Medium);
         QFontMetricsF metrics(font);
         auto title = metrics.elidedText(db.name(i), Qt::ElideRight, 104);
         const double half = metrics.horizontalAdvance(title) / 2 + 3;
@@ -359,8 +364,8 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
             text(best.center() + QPointF(0, 10), QString::number(db.graph.regions[i].supply) + " 份", font, ink);
         }
     }
-    QFont font = p.font();
-    font.setWeight(QFont::DemiBold);
+    QFont font = QApplication::font();
+    font.setWeight(QFont::Normal);
     if (layer || scale > minimumScale * 1.42) {
         font.setPixelSize(12);
         for (int i = 0; i < lines.size() && !showSupply; ++i) {

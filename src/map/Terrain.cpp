@@ -46,17 +46,18 @@ float heightAt(float x, float y) {
 }
 
 struct ReliefPalette {
-    QColor land, hills, sea;
+    QColor land, hills, water;
     float shadeScale;
 };
 
 using ReliefTiles = std::array<QImage, 2>;
 
+const std::array<ReliefPalette, 2> reliefPalettes{{
+    {QColor("#f6f4ee"), QColor("#baddb6"), QColor("#a3dbf6"), 1.f},
+    {QColor("#272c36"), QColor("#254039"), QColor("#214b6b"), .46f}
+}};
+
 ReliefTiles relief() {
-    const std::array<ReliefPalette, 2> palettes{{
-        {QColor("#f6f4ee"), QColor("#baddb6"), QColor("#a3dbf6"), 1.f},
-        {QColor("#272c36"), QColor("#254039"), QColor("#12324d"), .46f}
-    }};
     ReliefTiles tiles{QImage(terrainBounds.size(), QImage::Format_RGB32),
                       QImage(terrainBounds.size(), QImage::Format_RGB32)};
     std::array<float, terrainBounds.width()> previous{};
@@ -73,10 +74,10 @@ ReliefTiles relief() {
             float green = std::clamp((h - .17f) * 1.12f, 0.f, 1.f);
             float edge = x - 908 + 68 * noise(x / 90, y / 108) + 20 * noise(x / 23, y / 25) +
                          8 * noise(x / 8, y / 7) + 3 * noise(x / 3, y / 3);
-            for (size_t theme = 0; theme < palettes.size(); ++theme) {
-                const auto &[land, hills, sea, shadeScale] = palettes[theme];
+            for (size_t theme = 0; theme < reliefPalettes.size(); ++theme) {
+                const auto &[land, hills, water, shadeScale] = reliefPalettes[theme];
                 if (edge > 0) {
-                    lines[theme][i] = sea.lighter(edge < 4 ? 109 : 100).rgb();
+                    lines[theme][i] = water.rgb();
                     continue;
                 }
                 const float shade = shadeScale * green * slope;
@@ -121,8 +122,8 @@ void drawTerrain(QPainter &p, const QRectF &area, bool dark) {
     p.fillRect(area, dark ? QColor("#272c36") : QColor("#f5f3eb"));
     p.setRenderHint(QPainter::SmoothPixmapTransform);
     p.drawImage(terrainBounds.topLeft(), tile);
-    const QColor blue(dark ? "#214b6b" : "#a3dbf6");
-    p.setPen(QPen(blue, 1, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    const QColor waterColor = reliefPalettes[dark ? 1 : 0].water;
+    p.setPen(QPen(waterColor, 1, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     water(p,
           {{-590, 148},
            {34, 245},
