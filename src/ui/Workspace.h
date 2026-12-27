@@ -4,14 +4,6 @@
 #include "Icons.h"
 
 namespace Ui {
-inline void elevate(QWidget *widget, int radius = 22) {
-    auto *shadow = new QGraphicsDropShadowEffect(widget);
-    shadow->setBlurRadius(radius);
-    shadow->setOffset(0, 3);
-    shadow->setColor(QColor(22, 32, 52, 47));
-    widget->setGraphicsEffect(shadow);
-}
-
 inline void glyph(QPushButton *button, LineIcon icon) {
     auto update = [=] {
         auto &c = UiTheme::instance().palette();

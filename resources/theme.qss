@@ -209,7 +209,7 @@ QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; background: tr
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 
 QFrame#adminRail { background: {{bgCanvas}}; border-right: 1px solid {{borderSubtle}}; }
-QFrame#plannerRail { background: {{bgPanel}}; border-radius: 19px; }
+QFrame#plannerRail { background: {{bgPanel}}; border: 1px solid {{borderSubtle}}; border-radius: 19px; }
 QDialog#loginWindow { background: {{bgPanel}}; }
 QLabel#appTitle { font-size: 17px; font-weight: 600; }
 QLabel#optionValue { font-size: 15px; font-weight: 600; }
@@ -224,16 +224,17 @@ QPushButton#task, QPushButton#section, QPushButton#route {
 }
 QPushButton#section { text-align:left; padding-left:10px; }
 QPushButton#task:hover, QPushButton#route:hover, QPushButton#section:hover { background: {{bgHover}}; }
-QPushButton#task:checked, QPushButton#section:checked, QPushButton#route:checked {
-    color: {{accent}}; background: {{accentSoft}}; font-weight: 600;
+QPushButton#task:checked, QPushButton#section:checked {
+    color: {{textPrimary}}; background: {{bgSelected}}; font-weight: 600;
 }
-QFrame#endpoints { background: {{bgCanvas}}; border-radius: 11px; }
+QPushButton#route:checked { color: {{textPrimary}}; background: {{bgInput}}; font-weight: 600; }
+QFrame#endpoints { background: {{bgTrack}}; border-radius: 11px; }
 QComboBox#place {
     font-size: 15px; font-weight:500; padding: 0 26px 0 12px;
     background: transparent; border: 1px solid transparent; border-radius: 7px;
 }
 QComboBox#place:hover {background: {{bgHover}};}
-QFrame#mapBar { background: {{bgPanel}}; border-radius: 13px; }
+QFrame#mapBar { background: {{bgPanel}}; border: 1px solid {{borderSubtle}}; border-radius: 13px; }
 QSlider::groove:horizontal { height:4px; border-radius:2px; background: {{bgTrack}}; }
 QSlider::sub-page:horizontal { background: {{accent}}; border-radius:2px; }
 QSlider::handle:horizontal { background: {{accent}}; width:14px; border-radius:7px; margin:-5px 0; }
@@ -241,4 +242,4 @@ QPlainTextEdit { background: {{bgInput}}; border: 1px solid {{borderSubtle}}; bo
 QPlainTextEdit:focus { border-color: {{borderFocus}}; }
 QFrame#routeSelector { background: {{bgTrack}}; border-radius: 9px; }
 QPushButton#route { border-radius: 6px; }
-QPushButton#route:checked { background: {{bgPanel}}; color: {{textPrimary}}; }
+QPushButton#route:checked { background: {{bgInput}}; color: {{textPrimary}}; }

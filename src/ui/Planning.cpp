@@ -61,7 +61,6 @@ void PlanningPage::buildMap() {
     auto bar = [&](QWidget *&widget, bool vertical = false) {
         widget = new QFrame(this);
         widget->setObjectName("mapBar");
-        Ui::elevate(widget, 14);
         auto *box = new QBoxLayout(vertical ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight, widget);
         box->setContentsMargins(4, 4, 4, 4);
         box->setSpacing(0);

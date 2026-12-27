@@ -69,7 +69,6 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
         inset->addStretch();
         layout->addLayout(inset, 0, 0);
         rail->raise();
-        Ui::elevate(rail, 30);
     }
     side->addWidget(Ui::hairline());
     auto *foot = new QHBoxLayout;
