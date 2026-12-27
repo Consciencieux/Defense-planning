@@ -10,23 +10,22 @@ class PlanningPage : public QWidget {
     Atlas *atlas;
     QVBoxLayout *railLayout;
     QButtonGroup *taskGroup;
-    QWidget *inputs, *endpoints, *routes, *metrics, *player, *tools, *zoomBar, *hintCard;
+    QWidget *inputs, *routes, *metrics, *player, *tools, *zoomBar, *hintCard;
     QComboBox *from, *to;
     QSet<int> candidates;
     QPushButton *cancelSearch, *backToBest;
     QLabel *mapHint, *title, *summary, *method, *message;
-    QPushButton *play, *next, *cancelRoad, *emptyAction, *zoomOut, *zoomIn, *toggle;
+    QPushButton *play, *emptyAction, *toggle;
     QSlider *scrubber;
     std::array<QPushButton *, 3> option;
     std::array<QLabel *, 3> value;
     void showComponents();
     std::array<Result, 5> answers;
-    Mode mode = Distance;
     QTimer timer;
     int generation = 0;
     bool busy = false;
     Mode routeMode = Distance, previousRoute = Distance;
-    int lastTask = -1, moving = -1;
+    int moving = -1;
     QLineEdit *mapSearch;
     QStandardItemModel *searchModel;
     QUndoStack moves;
@@ -39,6 +38,10 @@ class PlanningPage : public QWidget {
     std::jthread worker;
 
     int task() const { return taskGroup->checkedId(); }
+    Mode currentMode() const { return task() == 1 ? Network : task() == 2 ? Site : routeMode; }
+    bool connecting() const { return atlas->source >= 0 || atlas->placing; }
+    void cancelConnection();
+    void routeInputsChanged();
     void buildMap();
     void buildSide(QVBoxLayout *);
     void refresh(bool record);
@@ -55,7 +58,5 @@ class PlanningPage : public QWidget {
 
   public:
     void cancelAction();
-    bool connecting() const { return atlas->source >= 0 || atlas->placing; }
-    void cancelConnection();
     PlanningPage(Store &, QButtonGroup *, QVBoxLayout *, QWidget *);
 };

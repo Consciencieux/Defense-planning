@@ -24,13 +24,14 @@ class Atlas : public QGraphicsView {
     void resizeEvent(QResizeEvent *) override;
 
   public:
+    static QRectF layoutBounds() { return {0, 0, 920, 610}; }
     const QList<QPointF> &positions() const { return db.positions; }
     QList<int> winners, disconnected;
     int selectedRoad = -1;
     bool placing = false;
     std::function<void(QPointF)> place;
     std::function<void(int)> selectRoad;
-    void locateRoad(int);
+    void locateRoad(int, bool highlight = true);
     explicit Atlas(Store &, QWidget *parent = nullptr);
     QList<int> chosen;
     std::vector<int> active;

@@ -8,9 +8,6 @@ enum class LineIcon {
     Sun,
     Moon,
     Map,
-    Route,
-    Network,
-    Camp,
     Swap,
     People,
     History,
@@ -43,29 +40,6 @@ inline void drawLineIcon(QPainter *painter, const QRectF &rect, LineIcon icon, c
         painter->drawPolygon(QPolygonF{{15, 6.5}, {20, 4.5}, {20, 17.5}, {15, 19.5}});
         painter->setBrush(QColor("#a4d5ff"));
         painter->drawPolygon(QPolygonF{{10, 4.5}, {14, 6.5}, {14, 19.5}, {10, 17.5}});
-        break;
-    case LineIcon::Route: {
-        painter->drawEllipse(QPointF(5, 6), 2.5, 2.5);
-        painter->drawEllipse(QPointF(19, 18), 2.5, 2.5);
-        QPainterPath path(QPointF(8, 6));
-        path.lineTo(17, 6);
-        path.cubicTo(22, 6, 22, 12, 17, 12);
-        path.lineTo(7, 12);
-        path.cubicTo(2, 12, 2, 18, 7, 18);
-        path.lineTo(16, 18);
-        painter->drawPath(path);
-        break;
-    }
-    case LineIcon::Network:
-        painter->drawLine(6, 16, 11, 8);
-        painter->drawLine(13, 8, 18, 16);
-        painter->drawLine(8, 18, 16, 18);
-        for (QPointF p : {QPointF(5, 18), QPointF(19, 18), QPointF(12, 5)})
-            painter->drawEllipse(p, 2.8, 2.8);
-        break;
-    case LineIcon::Camp:
-        painter->drawPolyline(QPolygonF{{10, 3}, {21, 20}, {3, 20}, {14, 3}});
-        painter->drawPolyline(QPolygonF{{8, 20}, {12, 13}, {16, 20}});
         break;
     case LineIcon::Swap:
         painter->drawPolyline(QPolygonF{{3, 8}, {7, 4}, {7, 20}});

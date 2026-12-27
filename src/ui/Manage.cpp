@@ -8,11 +8,10 @@ namespace {
 const QStringList nouns{"地域", "道路", "研究员", "日志"};
 
 bool persist(QWidget *parent, Store &db, Store data, const QString &event) {
-    if (auto error = data.save(event); !error.isEmpty()) {
+    if (auto error = db.commit(std::move(data), event); !error.isEmpty()) {
         QMessageBox::warning(parent, "保存失败", error);
         return false;
     }
-    db = std::move(data);
     return true;
 }
 
@@ -44,11 +43,7 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
     searchField->setMinimumWidth(220);
     searchField->setMaximumWidth(280);
     searchField->setFixedHeight(32);
-    auto *find = new QShortcut(QKeySequence::Find, this);
-    connect(find, &QShortcut::activated, this, [this] {
-        searchField->setFocus();
-        searchField->selectAll();
-    });
+    Ui::focusSearch(this, searchField);
     const QColor mutedColor = UiTheme::instance().palette().textMuted;
     QAction *searchIcon =
         searchField->addAction(Ui::lineIcon(Ui::LineIcon::Search, mutedColor), QLineEdit::LeadingPosition);
@@ -71,20 +66,30 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
     header->addStretch();
     editButton = Ui::button("编辑");
     removeButton = Ui::button("删除", "danger");
-    addButton = Ui::button("新增" + nouns[kind], "primary");
-    addButton->setVisible(kind != Logs);
-    for (auto *button : {editButton, removeButton, addButton})
-        button->setFixedHeight(32);
-    addButton->setIcon(Ui::lineIcon(Ui::LineIcon::Plus, UiTheme::instance().palette().accentButtonText));
-    addButton->setIconSize(QSize(14, 14));
+    for (auto *button : {editButton, removeButton}) button->setFixedHeight(32);
     header->addWidget(editButton);
     header->addWidget(removeButton);
-    header->addWidget(addButton);
-    connect(&UiTheme::instance(), &UiTheme::changed, this, [this, searchIcon, clearIcon] {
+    connect(&UiTheme::instance(), &UiTheme::changed, this, [searchIcon, clearIcon] {
         searchIcon->setIcon(Ui::lineIcon(Ui::LineIcon::Search, UiTheme::instance().palette().textMuted));
         clearIcon->setIcon(Ui::lineIcon(Ui::LineIcon::Close, UiTheme::instance().palette().textMuted));
-        addButton->setIcon(Ui::lineIcon(Ui::LineIcon::Plus, UiTheme::instance().palette().accentButtonText));
     });
+    if (kind == Users) {
+        auto *addButton = Ui::button("新增研究员", "primary");
+        addButton->setFixedHeight(32);
+        addButton->setIconSize(QSize(14, 14));
+        auto updateIcon = [addButton] {
+            addButton->setIcon(Ui::lineIcon(Ui::LineIcon::Plus, UiTheme::instance().palette().accentButtonText));
+        };
+        updateIcon();
+        connect(&UiTheme::instance(), &UiTheme::changed, addButton, updateIcon);
+        header->addWidget(addButton);
+        connect(addButton, &QPushButton::clicked, this, [this] {
+            if (!editRecord(this, db, Users, -1)) return;
+            refresh();
+            selectRecord(int(db.users.size()) - 1);
+            emit changed();
+        });
+    }
     outer->addLayout(header);
     outer->addSpacing(16);
 
@@ -144,26 +149,16 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
         menu.exec(table->viewport()->mapToGlobal(point));
     });
 
-    connect(addButton, &QPushButton::clicked, this, [this] {
-        if (!editRecord(this, db, kind, -1)) return;
-        int newRecord = db.users.size() - 1;
-        refresh();
-        if (newRecord >= 0) selectRecord(newRecord);
-        emit changed();
-    });
     connect(editButton, &QPushButton::clicked, this, [this] {
-        if (table->currentRow() >= 0 && editRecord(this, db, kind, recordIndex(table->currentRow()))) {
+        const int index = selectedRecord();
+        if (index >= 0 && editRecord(this, db, kind, index)) {
             refresh();
             emit changed();
         }
     });
     connect(table, &QTableWidget::cellDoubleClicked, editButton, &QPushButton::click);
     connect(removeButton, &QPushButton::clicked, this, &ManagementPage::removeCurrent);
-    connect(table, &QTableWidget::itemSelectionChanged, this, [this] {
-        bool selected = table->currentRow() >= 0;
-        editButton->setVisible(selected);
-        removeButton->setVisible(selected);
-    });
+    connect(table, &QTableWidget::itemSelectionChanged, this, &ManagementPage::updateActions);
     connect(searchField, &QLineEdit::textChanged, this, &ManagementPage::refresh);
     if (kind == Logs)
         connect(accountFilter, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
@@ -172,9 +167,18 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
 }
 
 int ManagementPage::recordIndex(int row) const {
-    if (kind == Users) return userIndexes.value(row, -1);
-    if (kind == Logs) return logIndexes.value(row, -1);
-    return row;
+    const auto *cell = table->item(row, 0);
+    return cell ? cell->data(Qt::UserRole).toInt() : -1;
+}
+
+int ManagementPage::selectedRecord() const {
+    return table->selectionModel()->hasSelection() ? recordIndex(table->currentRow()) : -1;
+}
+
+void ManagementPage::updateActions() {
+    const bool selected = selectedRecord() >= 0;
+    editButton->setVisible(selected);
+    removeButton->setVisible(selected);
 }
 
 int ManagementPage::rowForRecord(int record) const {
@@ -195,17 +199,16 @@ void ManagementPage::selectRecord(int record) {
 }
 
 void ManagementPage::refresh() {
-    int selected = -1;
-    if (table->currentRow() >= 0) selected = recordIndex(table->currentRow());
+    const int selected = selectedRecord();
+    const QSignalBlocker block(table);
     table->setRowCount(0);
-    userIndexes.clear();
-    logIndexes.clear();
-    auto insert = [&](const QStringList &values) {
+    auto insert = [&](int record, const QStringList &values) {
         int row = table->rowCount();
         table->insertRow(row);
         for (int column = 0; column < values.size(); ++column) {
             auto *cell = new QTableWidgetItem(values[column]);
             cell->setToolTip(values[column]);
+            if (column == 0) cell->setData(Qt::UserRole, record);
             table->setItem(row, column, cell);
         }
     };
@@ -220,8 +223,7 @@ void ManagementPage::refresh() {
             if (!search.isEmpty() && !id.contains(search, Qt::CaseInsensitive) &&
                 !name.contains(search, Qt::CaseInsensitive) && !home.contains(search, Qt::CaseInsensitive))
                 continue;
-            userIndexes << i;
-            insert({id, name, user["gender"].toString(), QString::number(user["age"].toInt()), home});
+            insert(i, {id, name, user["gender"].toString(), QString::number(user["age"].toInt()), home});
         }
     } else {
         QStringList accounts{"全部账号"};
@@ -248,8 +250,7 @@ void ManagementPage::refresh() {
                 !owner.contains(search, Qt::CaseInsensitive) && !event.contains(search, Qt::CaseInsensitive))
                 continue;
             if (account != "全部账号" && owner != account) continue;
-            logIndexes << i;
-            insert({time, owner, event});
+            insert(i, {time, owner, event});
         }
     }
     const int count = table->rowCount();
@@ -267,16 +268,17 @@ void ManagementPage::refresh() {
         int row = selected >= 0 ? rowForRecord(selected) : -1;
         if (row >= 0)
             table->selectRow(row);
-        else
+        else {
+            table->setCurrentCell(-1, -1);
             table->clearSelection();
+        }
     }
-    editButton->setVisible(count > 0 && table->currentRow() >= 0);
-    removeButton->setVisible(count > 0 && table->currentRow() >= 0);
+    updateActions();
 }
 
 void ManagementPage::removeCurrent() {
     int row = table->currentRow();
-    int index = recordIndex(row);
+    int index = selectedRecord();
     if (row < 0 || index < 0) return;
     QString name = table->item(row, 0)->text();
     if (kind == Users) name = table->item(row, 1)->text() + "（" + name + "）";
@@ -297,7 +299,7 @@ void ManagementPage::removeCurrent() {
     } else {
         data.logs.removeAt(index);
     }
-    if (persist(this, db, data, kind == Logs ? QString() : "删除" + nouns[kind] + " " + name)) {
+    if (persist(this, db, std::move(data), kind == Logs ? QString() : "删除" + nouns[kind] + " " + name)) {
         table->setCurrentCell(-1, -1);
         refresh();
         emit changed();
@@ -311,8 +313,7 @@ bool removeMapRecord(QWidget *parent, Store &db, Kind kind, int index) {
         name = db.name(index);
         count = db.graph.adj[index].size();
     } else {
-        auto road = db.graph.roads[index];
-        name = db.name(road.a) + " 至 " + db.name(road.b);
+        name = db.roadName(db.graph.roads[index]);
     }
     QString message = "删除" + nouns[kind] + "“" + name + "”？";
     if (count) message += QString("\n同时删除相连的 %1 条道路。").arg(count);
@@ -331,7 +332,7 @@ bool removeMapRecord(QWidget *parent, Store &db, Kind kind, int index) {
         graph.roads.erase(graph.roads.begin() + index);
     }
     graph.build();
-    return persist(parent, db, data, "删除" + nouns[kind] + " " + name);
+    return persist(parent, db, std::move(data), "删除" + nouns[kind] + " " + name);
 }
 
 bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location, int first, int second) {
@@ -421,12 +422,9 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
         apply = [&, a, b, length, risk]() -> QString {
             Road value{a->currentIndex(), b->currentIndex(), length->value(), risk->value()};
             if (value.a == value.b) return fail(b, "道路两端必须选择不同地域。");
-            for (int i = 0; i < int(graph.roads.size()); ++i) {
-                auto old = graph.roads[i];
-                if (i != row && std::minmax(old.a, old.b) == std::minmax(value.a, value.b))
-                    return fail(b, "这两个地域之间已有道路。");
-            }
-            item = a->currentText() + " 至 " + b->currentText();
+            if (graph.findRoad(value.a, value.b, row) >= 0)
+                return fail(b, "这两个地域之间已有道路。");
+            item = db.roadName(value);
             if (create)
                 graph.roads.push_back(value);
             else
@@ -536,8 +534,8 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
                                               error, &QWidget::hide);
             return;
         }
-        data.graph.build();
-        if (persist(&dialog, db, data,
+        if (kind == Regions || kind == Roads) data.graph.build();
+        if (persist(&dialog, db, std::move(data),
                     kind == Logs ? QString() : (create ? "新增" : "编辑") + nouns[kind] + " " + item))
             dialog.accept();
     });

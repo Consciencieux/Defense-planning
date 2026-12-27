@@ -10,7 +10,6 @@ class LoginDialog : public QDialog {
 
     void enter(Store &);
     QCheckBox *reveal;
-    QPushButton *submit;
 
   public:
     LoginDialog(Store &store, Store &demo, QWidget *parent = nullptr);

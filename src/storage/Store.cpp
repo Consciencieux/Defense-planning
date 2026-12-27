@@ -42,7 +42,7 @@ QString Store::load() {
         auto a = v.toArray();
         if (a.size() != 4) return error;
         Road e{a[0].toInt(-1), a[1].toInt(-1), a[2].toInt(), a[3].toInt(-1)};
-        auto key = qMakePair(qMin(e.a, e.b), qMax(e.a, e.b));
+        const auto key = e.endpoints();
         if (key.first < 0 || key.second >= positions.size() || e.a == e.b || pairs.contains(key) ||
             e.length <= 0 || e.risk < 0)
             return error;
@@ -95,4 +95,10 @@ QString Store::save(QString event) {
     auto bytes = doc.toJson();
     if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) return f.errorString();
     return {};
+}
+
+QString Store::commit(Store data, const QString &event) {
+    const auto error = data.save(event);
+    if (error.isEmpty()) *this = std::move(data);
+    return error;
 }

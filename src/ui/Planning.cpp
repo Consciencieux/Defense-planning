@@ -44,21 +44,14 @@ PlanningPage::PlanningPage(Store &store, QButtonGroup *tasks, QVBoxLayout *side,
     : QWidget(parent), db(store), railLayout(side), taskGroup(tasks) {
     buildMap();
     buildSide(side);
-    lastTask = task();
-    connect(tasks, &QButtonGroup::idClicked, this, [this](int id) {
-        if (id == lastTask) return;
-        lastTask = id;
+    connect(tasks, &QButtonGroup::idToggled, this, [this](int id, bool checked) {
+        if (!checked) return;
         cancelConnection();
         refresh(false);
         if (id == 1 && answers[Network].vertex >= 0) logResult();
     });
-    auto changed = [this] {
-        clearRoutes();
-        cancelConnection();
-        refresh(true);
-    };
-    connect(from, &QComboBox::currentIndexChanged, this, changed);
-    connect(to, &QComboBox::currentIndexChanged, this, changed);
+    connect(from, &QComboBox::currentIndexChanged, this, &PlanningPage::routeInputsChanged);
+    connect(to, &QComboBox::currentIndexChanged, this, &PlanningPage::routeInputsChanged);
     resetMap();
 }
 
@@ -99,11 +92,7 @@ void PlanningPage::buildMap() {
         atlas->preview = atlas->selectedRoad = -1;
         if (road) {
             if (index < 0 || index >= int(db.graph.roads.size())) return;
-            atlas->locateRoad(index);
-            if (task() == 0 || !atlas->active.empty()) {
-                atlas->selectedRoad = -1;
-                atlas->viewport()->update();
-            }
+            atlas->locateRoad(index, task() != 0 && atlas->active.empty());
         } else {
             atlas->locate(index);
             if (atlas->active.empty() && atlas->startNode < 0 && atlas->endNode < 0 && atlas->chosen.empty())
@@ -112,10 +101,7 @@ void PlanningPage::buildMap() {
         }
     });
     layers->addWidget(mapSearch);
-    connect(new QShortcut(QKeySequence::Find, this), &QShortcut::activated, this, [this] {
-        mapSearch->setFocus();
-        mapSearch->selectAll();
-    });
+    Ui::focusSearch(this, mapSearch);
     auto *undo = moves.createUndoAction(this);
     undo->setShortcut(QKeySequence::Undo);
     addAction(undo);
@@ -155,14 +141,14 @@ void PlanningPage::buildMap() {
         zoom->addWidget(b);
         return b;
     };
-    zoomIn = control(Ui::LineIcon::Plus, "放大");
-    zoomOut = control(Ui::LineIcon::Minus, "缩小");
+    auto *zoomIn = control(Ui::LineIcon::Plus, "放大");
+    auto *zoomOut = control(Ui::LineIcon::Minus, "缩小");
     zoom->addWidget(Ui::hairline());
     auto *fit = control(Ui::LineIcon::Fit, "全图");
     connect(fit, &QPushButton::clicked, atlas, &Atlas::fit);
     connect(zoomIn, &QPushButton::clicked, this, [this] { atlas->zoom(1.25); });
     connect(zoomOut, &QPushButton::clicked, this, [this] { atlas->zoom(.8); });
-    atlas->viewChanged = [this] {
+    atlas->viewChanged = [this, zoomIn, zoomOut] {
         zoomIn->setEnabled(!atlas->atMaximumZoom());
         zoomOut->setEnabled(!atlas->atMinimumZoom());
     };
@@ -170,7 +156,7 @@ void PlanningPage::buildMap() {
     mapHint = Ui::label();
     mapHint->setMargin(6);
     hint->addWidget(mapHint);
-    cancelRoad = Ui::button("取消", "textButton");
+    auto *cancelRoad = Ui::button("取消", "textButton");
     hint->addWidget(cancelRoad);
     connect(cancelRoad, &QPushButton::clicked, this, &PlanningPage::cancelConnection);
     hintCard->hide();
@@ -181,11 +167,9 @@ void PlanningPage::buildMap() {
                 setMapHint("请选择另一个地域");
                 return;
             }
-            for (auto road : db.graph.roads) {
-                if (std::minmax(road.a, road.b) == std::minmax(source, index)) {
-                    setMapHint("两地已有道路，请选择其他地域");
-                    return;
-                }
+            if (db.graph.findRoad(source, index) >= 0) {
+                setMapHint("两地已有道路，请选择其他地域");
+                return;
             }
             cancelConnection();
             if (editRecord(this, db, Roads, -1, {}, source, index)) resetMap();
@@ -218,8 +202,7 @@ void PlanningPage::buildMap() {
     };
     atlas->selectRoad = [this](int edge) {
         if (toggle->isChecked()) return;
-        atlas->locateRoad(edge);
-        if (task() == 0) atlas->selectedRoad = -1;
+        atlas->locateRoad(edge, task() != 0);
     };
     atlas->place = [this](QPointF point) { placeAt(point); };
     atlas->context = [this](int node, int road, QPointF point, QPoint global) {
@@ -250,7 +233,7 @@ void PlanningPage::buildSide(QVBoxLayout *side) {
     auto *group = new QVBoxLayout(inputs);
     group->setContentsMargins(0, 0, 0, 0);
     group->setSpacing(11);
-    endpoints = new QFrame;
+    auto *endpoints = new QFrame;
     endpoints->setObjectName("endpoints");
     auto *fields = new QHBoxLayout(endpoints);
     fields->setContentsMargins(9, 3, 5, 3);
@@ -262,7 +245,6 @@ void PlanningPage::buildSide(QVBoxLayout *side) {
     rows->setSpacing(0);
     from = new QComboBox;
     to = new QComboBox;
-    to->setPlaceholderText("选择终点");
     for (int i = 0; i < 2; ++i) {
         auto *combo = i ? to : from;
         QString label = i ? "终点" : "起点";
@@ -270,6 +252,7 @@ void PlanningPage::buildSide(QVBoxLayout *side) {
         name->setBuddy(combo);
         combo->setObjectName("place");
         combo->setAccessibleName(label);
+        combo->setPlaceholderText("选择" + label);
         combo->setFixedHeight(36);
         combo->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
         rows->addWidget(name, 2 * i, 0);
@@ -289,9 +272,7 @@ void PlanningPage::buildSide(QVBoxLayout *side) {
         int start = from->currentIndex();
         from->setCurrentIndex(to->currentIndex());
         to->setCurrentIndex(start);
-        clearRoutes();
-        cancelConnection();
-        refresh(true);
+        routeInputsChanged();
     });
     group->addWidget(endpoints);
     routes = new QFrame;
@@ -326,7 +307,7 @@ void PlanningPage::buildSide(QVBoxLayout *side) {
     side->addWidget(inputs);
     emptyAction = Ui::button("新增地域", "primary");
     connect(emptyAction, &QPushButton::clicked, this, [this] {
-        if (editRecord(this, db, Regions, -1, QPointF(460, 305))) resetMap();
+        if (editRecord(this, db, Regions, -1, Atlas::layoutBounds().center())) resetMap();
     });
     side->addWidget(emptyAction);
     message = Ui::label("", "error");
@@ -353,7 +334,7 @@ void PlanningPage::buildSide(QVBoxLayout *side) {
     scrubber->setAccessibleName("计算步骤");
     playback->addWidget(scrubber, 1, 0, 1, 2);
     play = Ui::button("回放", "primary");
-    next = Ui::button("单步执行");
+    auto *next = Ui::button("单步执行");
     playback->addWidget(play, 2, 0);
     playback->addWidget(next, 2, 1);
     side->addWidget(player);
@@ -365,7 +346,7 @@ void PlanningPage::buildSide(QVBoxLayout *side) {
         pause();
         toggle->setText(on ? "返回方案" : "计算过程");
         player->setVisible(on);
-        inputs->setVisible(!on && mode <= Supply && !db.positions.empty());
+        inputs->setVisible(!on && currentMode() <= Supply && !db.positions.empty());
         render(on ? 0 : -1);
     });
     connect(scrubber, &QSlider::valueChanged, this, [this](int frame) {
@@ -409,18 +390,14 @@ void PlanningPage::refresh(bool record) {
     toggle->setChecked(false);
     toggle->setText("计算过程");
     player->hide();
-    atlas->selectedRoad = -1;
     atlas->disconnected.clear();
-    atlas->winners.clear();
-    backToBest->hide();
-    mode = task() == 1 ? Network : task() == 2 ? Site : routeMode;
+    const Mode mode = currentMode();
     bool empty = db.positions.empty();
     emptyAction->setVisible(empty);
     inputs->setVisible(!empty && task() == 0);
     atlas->startNode = task() == 0 ? from->currentIndex() : -1;
     atlas->endNode = task() == 0 ? to->currentIndex() : -1;
     atlas->chosen.clear();
-    atlas->preview = -1;
     QString error;
     if (empty) {
         message->hide();
@@ -496,6 +473,7 @@ void PlanningPage::startSupply() {
 }
 
 void PlanningPage::render(int frame) {
+    const Mode mode = currentMode();
     auto &result = answers[mode];
     const bool valid = result.vertex >= 0, final = frame < 0;
     atlas->active.clear();
@@ -544,6 +522,7 @@ void PlanningPage::render(int frame) {
 }
 
 void PlanningPage::logResult() {
+    const Mode mode = currentMode();
     const auto &result = answers[mode];
     QString event = objectives[mode] + " " + QString::number(result.value) + units[mode];
     if (mode <= Supply) event = from->currentText() + " → " + to->currentText() + "  " + event;
@@ -555,7 +534,6 @@ void PlanningPage::cancelConnection() {
     atlas->placing = false;
     atlas->viewport()->unsetCursor();
     atlas->source = -1;
-    cancelRoad->hide();
     setMapHint("");
     atlas->viewport()->update();
 }
@@ -603,8 +581,7 @@ void PlanningPage::resetMap(int removed) {
     cancelConnection();
     refreshSearch();
     moves.clear();
-    clearRoutes();
-    answers[Site] = answers[Network] = {};
+    answers = {};
     auto previous = [removed](int i) { return i + (removed >= 0 && i >= removed); };
     int start = from->currentIndex(), end = to->currentIndex();
     auto selected = candidates;
@@ -613,7 +590,6 @@ void PlanningPage::resetMap(int removed) {
     QSignalBlocker a(from), b(to);
     from->clear();
     to->clear();
-    from->setPlaceholderText("选择起点");
     from->setCurrentIndex(-1);
     to->setCurrentIndex(-1);
     for (int i = 0; i < db.positions.size(); ++i) {
@@ -635,6 +611,12 @@ void PlanningPage::clearRoutes() {
     answers[Distance] = answers[Risk] = answers[Supply] = {};
 }
 
+void PlanningPage::routeInputsChanged() {
+    clearRoutes();
+    cancelConnection();
+    refresh(true);
+}
+
 void PlanningPage::cancelAction() {
     if (connecting()) cancelConnection();
     else if (toggle->isChecked()) toggle->setChecked(false);
@@ -647,13 +629,12 @@ void PlanningPage::cancelAction() {
     } else if (atlas->selectedRoad >= 0 || atlas->preview >= 0) {
         atlas->selectedRoad = atlas->preview = -1;
         atlas->viewport()->update();
-    } else if (mode == Site && task() == 2) render(-1);
+    } else if (task() == 2) render(-1);
 }
 
 void PlanningPage::connectFrom(int node) {
     cancelConnection();
     atlas->source = node;
-    cancelRoad->show();
     setMapHint("");
     atlas->viewport()->update();
 }
@@ -663,7 +644,6 @@ void PlanningPage::beginPlace(int node) {
     moving = node;
     atlas->placing = true;
     atlas->viewport()->setCursor(Qt::CrossCursor);
-    cancelRoad->show();
     setMapHint(node >= 0 ? "选择新位置" : "在地图上选点");
 }
 
@@ -676,13 +656,12 @@ class MoveRegion : public QUndoCommand {
     void apply(QPointF target) {
         Store data = db;
         data.positions[node] = target;
-        auto error = data.save("移动地域 " + db.name(node));
+        auto error = db.commit(std::move(data), "移动地域 " + db.name(node));
         if (!error.isEmpty()) {
             setObsolete(true);
             QMessageBox::warning(atlas, "保存失败", error);
             return;
         }
-        db = std::move(data);
         atlas->viewport()->update();
     }
   public:
@@ -694,7 +673,9 @@ class MoveRegion : public QUndoCommand {
 }
 
 void PlanningPage::placeAt(QPointF point) {
-    QPointF location(qBound(46., point.x(), 874.), qBound(28., point.y(), 582.));
+    const auto bounds = Atlas::layoutBounds().adjusted(46, 28, -46, -28);
+    QPointF location(qBound(bounds.left(), point.x(), bounds.right()),
+                     qBound(bounds.top(), point.y(), bounds.bottom()));
     for (int i = 0; i < db.positions.size(); ++i) {
         auto delta = db.positions[i] - location;
         if (i != moving && qAbs(delta.x()) < 88 && qAbs(delta.y()) < 52) {
@@ -728,7 +709,7 @@ void PlanningPage::refreshSearch() {
     for (int i = 0; i < int(db.graph.roads.size()); ++i) {
         const auto &edge = db.graph.roads[i];
         const QString a = db.name(edge.a), b = db.name(edge.b);
-        add(a + " 至 " + b, i, true, a + "至" + b + " " + b + "至" + a + " " + a + " " + b + " " + b + " " + a);
+        add(db.roadName(edge), i, true, a + "至" + b + " " + b + "至" + a + " " + a + " " + b + " " + b + " " + a);
     }
 }
 

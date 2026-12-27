@@ -12,14 +12,15 @@ class ManagementPage : public QWidget {
     Store &db;
     Kind kind;
     QLabel *emptyTitle;
-    QPushButton *addButton, *editButton, *removeButton;
+    QPushButton *editButton, *removeButton;
     QLineEdit *searchField = nullptr;
     QComboBox *accountFilter = nullptr;
     QTableWidget *table;
     QStackedWidget *content;
-    QList<int> userIndexes, logIndexes;
 
     int recordIndex(int row) const;
+    int selectedRecord() const;
+    void updateActions();
     int rowForRecord(int record) const;
     void selectRecord(int record);
     void removeCurrent();

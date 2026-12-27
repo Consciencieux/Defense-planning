@@ -13,9 +13,7 @@ add_library(planner src/algorithms/Plan.cpp)
 target_include_directories(planner PUBLIC src)
 qt_add_executable(Dazhou MACOSX_BUNDLE WIN32 src/main.cpp src/storage/Store.cpp
     src/map/Atlas.cpp src/map/Terrain.cpp src/ui/Theme.cpp src/ui/Window.cpp src/ui/Login.cpp src/ui/Planning.cpp src/ui/Manage.cpp)
-qt_add_resources(Dazhou files PREFIX "/" FILES data/atlas.json resources/theme.qss
-    resources/icons/chevron-light.svg resources/icons/chevron-dark.svg
-    resources/icons/check-light.svg resources/icons/check-dark.svg)
+qt_add_resources(Dazhou files PREFIX "/" FILES data/atlas.json resources/theme.qss)
 target_link_libraries(Dazhou PRIVATE planner Qt6::Widgets Qt6::Network)
 set_target_properties(Dazhou PROPERTIES MACOSX_BUNDLE_GUI_IDENTIFIER cn.course.dazhou)
 include(CTest)

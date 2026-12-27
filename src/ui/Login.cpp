@@ -40,7 +40,7 @@ LoginDialog::LoginDialog(Store &store, Store &demo, QWidget *parent) : QDialog(p
     for (auto *input : {id, password})
         connect(input, &QLineEdit::textChanged, error, &QLabel::hide);
 
-    submit = Ui::button("登录", "primary");
+    auto *submit = Ui::button("登录", "primary");
     submit->setFixedHeight(34);
     submit->setDefault(true);
     form->addWidget(submit);

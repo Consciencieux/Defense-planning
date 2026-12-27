@@ -1,12 +1,8 @@
 # 大周防务建设规划系统
 
-本项目是《数据结构与算法设计》课程设计，采用 C++20 和 Qt Widgets 开发，使用 CMake 构建。
+《数据结构与算法设计》课程设计，以可编辑的带权无向图演示三类规划任务。C++20、Qt 6 Widgets、CMake。
 
-系统将地域和道路表示为带权无向图。研究员可以编辑路网，按里程、危险值或补给量查询路线，规划连接全部地域的道路，也可以在指定地域中选址。管理员负责维护研究员账号和使用日志。
-
-## 运行方式
-
-macOS 用户打开 `Dazhou.app`，Windows 用户运行部署目录中的 `Dazhou.exe`。从源码编译的步骤见[构建指南](docs/BUILD.md)。
+macOS 打开 `Dazhou.app`，Windows 运行部署目录中的 `Dazhou.exe`。从源码编译见[构建指南](docs/BUILD.md)。
 
 ## 初始账号
 
@@ -15,13 +11,9 @@ macOS 用户打开 `Dazhou.app`，Windows 用户运行部署目录中的 `Dazhou
 | 研究员 | `zhou` | `zhou123` |
 | 管理员 | `admin` | `admin123` |
 
-首次运行时，程序创建上述账号并载入含 12 个地域、23 条道路的初始地图。两个角色共用本机存档，重新编译后仍保留已保存的数据。登录页的「研究员演示」和「管理员演示」使用独立演示数据，退出程序后重置。
+## 文档
 
-## 项目文档
-
-- [使用手册](docs/FEATURES.md)
-- [规划实例](docs/DEMO.md)
-- [系统设计](docs/ARCHITECTURE.md)
+- [使用手册、数据备份与课程演示](docs/USAGE.md)
+- [系统、算法与界面设计](docs/ARCHITECTURE.md)
 - [仓库结构](docs/STRUCTURE.md)
-- [数据文件](docs/DATA.md)
-- [更新记录](CHANGELOG.md)
+- [构建、测试与部署](docs/BUILD.md)

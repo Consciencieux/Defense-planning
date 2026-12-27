@@ -50,18 +50,16 @@ ThemePalette darkPalette() {
             "#54AEFF", "#FF5F65", "#FF8888", "#482E34", "#2D3038", "#2E4060"};
 }
 QString styleIcon(const QString &name, Ui::LineIcon icon, const QColor &color) {
-    const QString resource = ":/resources/icons/" + name + ".svg";
-    if (!QIcon(resource).isNull()) return resource;
-    const QString directory = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/theme-icons";
-    QDir().mkpath(directory);
-    const QString path = directory + "/" + name + ".png";
+    static QTemporaryDir cache(QDir::tempPath() + "/Dazhou-theme-XXXXXX");
+    if (!cache.isValid()) return {};
+    const QString path = cache.filePath(name + ".png");
+    if (QFile::exists(path)) return path;
     QPixmap image(64, 64);
     image.fill(Qt::transparent);
     QPainter painter(&image);
     Ui::drawLineIcon(&painter, QRectF(0, 0, 64, 64), icon, color);
     painter.end();
-    image.save(path);
-    return QDir::fromNativeSeparators(path);
+    return image.save(path) ? QDir::fromNativeSeparators(path) : QString();
 }
 
 QPalette applicationPalette(const ThemePalette &c) {

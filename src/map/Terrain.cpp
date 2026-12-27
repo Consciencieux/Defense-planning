@@ -5,7 +5,6 @@
 
 namespace {
 // Layout coordinates are schematic. The relief never changes graph distances.
-constexpr QRect bounds(-570, -320, 1900, 1280);
 float noise(float x, float y) {
     static const auto field = [] {
         std::array<float, 256 * 256> grid;
@@ -48,13 +47,13 @@ float heightAt(float x, float y) {
 QImage relief(bool dark) {
     const QColor land(dark ? "#272c36" : "#f6f4ee"), hills(dark ? "#254039" : "#baddb6");
     const QColor sea(dark ? "#12324d" : "#a3dbf6");
-    QImage image(bounds.size(), QImage::Format_RGB32);
-    std::array<float, bounds.width()> previous{};
+    QImage image(terrainBounds.size(), QImage::Format_RGB32);
+    std::array<float, terrainBounds.width()> previous{};
     for (int j = 0; j < image.height(); ++j) {
         auto *line = reinterpret_cast<QRgb *>(image.scanLine(j));
-        float y = j + bounds.y(), west = 0;
+        float y = j + terrainBounds.y(), west = 0;
         for (int i = 0; i < image.width(); ++i) {
-            float x = i + bounds.x();
+            float x = i + terrainBounds.x();
             float h = heightAt(x, y);
             float slope = std::clamp((west + previous[i] - 2 * h) * 90.f, -17.f, 17.f);
             previous[i] = west = h;
@@ -100,7 +99,7 @@ void drawTerrain(QPainter &p, const QRectF &area, bool dark) {
     p.save();
     p.fillRect(area, dark ? QColor("#272c36") : QColor("#f5f3eb"));
     p.setRenderHint(QPainter::SmoothPixmapTransform);
-    p.drawImage(bounds.topLeft(), tile);
+    p.drawImage(terrainBounds.topLeft(), tile);
     const QColor blue(dark ? "#214b6b" : "#a3dbf6");
     p.setPen(QPen(blue, 1, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     water(p,

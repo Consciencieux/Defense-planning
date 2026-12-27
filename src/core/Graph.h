@@ -1,5 +1,7 @@
 #pragma once
+#include <algorithm>
 #include <stop_token>
+#include <utility>
 #include <string>
 #include <vector>
 
@@ -9,6 +11,8 @@ struct Region {
 };
 struct Road {
     int a, b, length, risk;
+
+    std::pair<int, int> endpoints() const { return std::minmax(a, b); }
 };
 struct Arc {
     int to, edge;
@@ -19,6 +23,13 @@ struct Graph {
     std::vector<Region> regions;
     std::vector<Road> roads;
     std::vector<std::vector<Arc>> adj;
+
+    int findRoad(int a, int b, int except = -1) const {
+        const std::pair<int, int> key = std::minmax(a, b);
+        for (int i = 0; i < int(roads.size()); ++i)
+            if (i != except && roads[i].endpoints() == key) return i;
+        return -1;
+    }
 
     void build() {
         adj.assign(regions.size(), {});

@@ -13,6 +13,9 @@ int main() {
             std::exit(1);
         }
     };
+    check(g.findRoad(1, 0) == 0, "undirected edge lookup");
+    check(g.findRoad(0, 1, 0) == -1, "ignore current edge when editing");
+    check(g.findRoad(0, 3) == -1, "missing edge");
     check(plan(g, Distance, 0, 3).value == 2, "distance");
     check(plan(g, Risk, 0, 3).value == 1, "risk");
     check(plan(g, Supply, 0, 3).value == 14, "supply");

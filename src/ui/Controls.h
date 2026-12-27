@@ -23,10 +23,11 @@ inline QFrame *hairline() {
     return line;
 }
 
-inline void clearLayout(QLayout *layout) {
-    while (auto *item = layout->takeAt(0)) {
-        if (auto *child = item->widget()) child->deleteLater();
-        delete item;
-    }
+inline void focusSearch(QWidget *scope, QLineEdit *field) {
+    auto *shortcut = new QShortcut(QKeySequence::Find, scope);
+    QObject::connect(shortcut, &QShortcut::activated, field, [field] {
+        field->setFocus();
+        field->selectAll();
+    });
 }
 }

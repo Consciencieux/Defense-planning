@@ -22,26 +22,29 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
     brand->setContentsMargins(4, 1, 2, 4);
     side->addLayout(brand);
     auto *navigation = new QButtonGroup(this);
-    auto add = [&](QString name, Ui::LineIcon icon, int id, QBoxLayout *box) {
+    auto add = [&](QString name, int id, QBoxLayout *box) {
         auto *b = Ui::button(name, db.admin ? "section" : "task");
         b->setCheckable(true);
         b->setFixedHeight(db.admin ? 34 : 32);
         b->setShortcut(QKeySequence(QString("Ctrl+%1").arg(id + 1)));
         b->setToolTip(name + "  " + b->shortcut().toString(QKeySequence::NativeText));
-        if (db.admin) Ui::glyph(b, icon);
         navigation->addButton(b, id);
         box->addWidget(b, db.admin ? 0 : 1);
+        return b;
     };
     if (db.admin) {
         side->addSpacing(8);
         auto *stack = new QStackedWidget;
-        add("研究员管理", Ui::LineIcon::People, 0, side);
-        add("使用日志", Ui::LineIcon::History, 1, side);
+        Ui::glyph(add("研究员管理", 0, side), Ui::LineIcon::People);
+        Ui::glyph(add("使用日志", 1, side), Ui::LineIcon::History);
         for (auto kind : {Users, Logs}) {
             auto *page = new ManagementPage(db, kind);
             managementPages << page;
             stack->addWidget(page);
-            connect(page, &ManagementPage::changed, this, &Window::refreshData);
+            connect(page, &ManagementPage::changed, this, [this, page] {
+                for (auto *other : managementPages)
+                    if (other != page) other->refresh();
+            });
         }
         side->addStretch();
         layout->addWidget(stack, 0, 1);
@@ -51,9 +54,9 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
     } else {
         auto *tabs = new QHBoxLayout;
         tabs->setSpacing(2);
-        add("路径查询", Ui::LineIcon::Route, 0, tabs);
-        add("道路建设", Ui::LineIcon::Network, 1, tabs);
-        add("军营选址", Ui::LineIcon::Camp, 2, tabs);
+        add("路径查询", 0, tabs);
+        add("道路建设", 1, tabs);
+        add("军营选址", 2, tabs);
         navigation->button(0)->setChecked(true);
         side->addLayout(tabs);
         side->addWidget(Ui::hairline());
@@ -84,11 +87,6 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
     foot->addWidget(logout);
     foot->setContentsMargins(6, 0, 2, 0);
     side->addLayout(foot);
-}
-
-void Window::refreshData() {
-    for (auto *page : managementPages)
-        page->refresh();
 }
 
 void Window::keyPressEvent(QKeyEvent *event) {

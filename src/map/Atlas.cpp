@@ -11,7 +11,7 @@ constexpr qreal maximumScale = 4.0;
 
 Atlas::Atlas(Store &store, QWidget *parent) : QGraphicsView(parent), db(store) {
     setScene(new QGraphicsScene(this));
-    setSceneRect(-570, -320, 1900, 1280);
+    setSceneRect(terrainBounds);
     connect(&UiTheme::instance(), &UiTheme::changed, viewport(), qOverload<>(&QWidget::update));
     setViewportUpdateMode(FullViewportUpdate);
     setRenderHint(QPainter::Antialiasing);
@@ -50,9 +50,10 @@ void Atlas::locate(int node) {
 void Atlas::fit() {
     travel.stop();
     const QRect usable = viewport()->rect().marginsRemoved(overlayMargins);
-    minimumScale = std::clamp(std::min(usable.width() / 920., usable.height() / 610.), .2, maximumScale);
+    const auto layout = layoutBounds();
+    minimumScale = std::clamp(std::min(usable.width() / layout.width(), usable.height() / layout.height()), .2, maximumScale);
     setTransform(QTransform::fromScale(minimumScale, minimumScale));
-    centerOn(QPointF(460, 305) - QPointF(usable.center() - viewport()->rect().center()) / minimumScale);
+    centerOn(layout.center() - QPointF(usable.center() - viewport()->rect().center()) / minimumScale);
     setDragMode(NoDrag);
     if (viewChanged) viewChanged();
 }
@@ -97,9 +98,10 @@ bool Atlas::atMinimumZoom() const { return minimumScale > 0 && transform().m11()
 
 bool Atlas::atMaximumZoom() const { return minimumScale > 0 && transform().m11() >= maximumScale - 1e-6; }
 
-void Atlas::locateRoad(int index) {
+void Atlas::locateRoad(int index, bool highlight) {
+    if (index < 0 || index >= int(db.graph.roads.size())) return;
     travel.stop();
-    selectedRoad = index;
+    selectedRoad = highlight ? index : -1;
     auto bounds = roadPath(index).boundingRect().adjusted(-80, -80, 80, 80);
     auto area = viewport()->rect().marginsRemoved(overlayMargins);
     auto scale = std::clamp(std::min(area.width()/bounds.width(), area.height()/bounds.height()),
@@ -184,8 +186,8 @@ void Atlas::mouseMoveEvent(QMouseEvent *event) {
                                   .arg(db.graph.adj[node].size());
     } else if (int index = roadAt(point); index >= 0) {
         auto road = db.graph.roads[index];
-        tip = QString("%1 至 %2\n里程 %3 里\n危险值 %4")
-                  .arg(db.name(road.a), db.name(road.b))
+        tip = QString("%1\n里程 %2 里\n危险值 %3")
+                  .arg(db.roadName(road))
                   .arg(road.length)
                   .arg(road.risk);
     }
@@ -227,7 +229,7 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
     const auto &c = UiTheme::instance().palette();
     drawTerrain(p, area, dark);
     const QColor ink(dark ? "#dce4ee" : "#475260"), halo(dark ? "#202731" : "#fffefa");
-    const QColor primary(dark ? "#54aeff" : "#0575ff");
+    const QColor primary = c.startMarker;
     const QColor edge(dark ? "#414956" : "#d3cfc0"), road(dark ? "#555f6e" : "#fffefd");
     const auto scale = transform().m11();
     p.save();

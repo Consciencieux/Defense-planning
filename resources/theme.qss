@@ -5,15 +5,12 @@ QWidget {
 }
 QDialog { background: {{bgCanvas}}; }
 QDialog#editorDialog { background: {{bgPanel}}; }
-QMainWindow { background: {{bgCanvas}}; }
-QStackedWidget, QScrollArea { background: transparent; border: none; }
-QScrollArea > QWidget > QWidget { background: transparent; }
+QStackedWidget { background: transparent; border: none; }
 QLabel { background: transparent; border: none; }
 
 QLabel#pageTitle { font-size: 20px; font-weight: 500; }
-QLabel#dialogTitle { font-size: 18px; font-weight: 500; }
 QLabel#panelTitle { font-size: 16px; font-weight: 500; }
-QLabel#muted, QLabel#count, QLabel#fieldLabel {
+QLabel#muted, QLabel#fieldLabel {
     color: {{textMuted}};
     font-size: 12px;
     font-weight: 400;
@@ -21,6 +18,7 @@ QLabel#muted, QLabel#count, QLabel#fieldLabel {
 QLabel#error { color: {{danger}}; font-size: 12px; font-weight: 400; }
 
 QFrame#hairline { background: {{borderSubtle}}; border: none; max-height: 1px; }
+QAbstractButton { outline: none; }
 QPushButton {
     background: {{bgPanel}};
     color: {{textPrimary}};
@@ -37,7 +35,6 @@ QPushButton:disabled {
     background: {{bgPanel}};
     border-color: {{borderSubtle}};
 }
-QPushButton:focus { border-color: {{borderFocus}}; }
 
 QPushButton#primary {
     color: {{accentButtonText}};
@@ -47,7 +44,6 @@ QPushButton#primary {
 }
 QPushButton#primary:hover { background: {{accentHover}}; border-color: {{accentHover}}; }
 QPushButton#primary:pressed { background: {{accentPressed}}; border-color: {{accentPressed}}; }
-QPushButton#primary:focus { border-color: {{accent}}; }
 QPushButton#primary:disabled {
     color: {{textMuted}};
     background: {{bgTrack}};
@@ -84,7 +80,7 @@ QLineEdit, QSpinBox, QComboBox {
     font-weight: 400;
 }
 QLineEdit:hover, QSpinBox:hover, QComboBox:hover { border-color: {{borderStrong}}; }
-QLineEdit:focus, QSpinBox:focus, QComboBox:focus, QListWidget:focus, QTableWidget:focus {
+QLineEdit:focus, QSpinBox:focus, QTableWidget:focus {
     border-color: {{borderFocus}};
     outline: none;
 }
@@ -93,7 +89,7 @@ QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled {
     background: {{bgTrack}};
     border-color: {{borderSubtle}};
 }
-QComboBox { padding-right: 28px; }
+QComboBox { padding-right: 28px; outline: none; }
 QComboBox::drop-down { border: none; width: 26px; background: transparent; }
 QComboBox::down-arrow { image: url({{chevronImage}}); width: 14px; height: 14px; }
 QComboBox QAbstractItemView {
@@ -144,7 +140,6 @@ QPushButton#mapDisplay {
     padding: 3px 26px 3px 8px;
 }
 QPushButton#mapDisplay:hover { background: {{bgHover}}; border: none; }
-QPushButton#mapDisplay:focus { border: none; }
 QAbstractItemView#mapSearchResults {
     color: {{textPrimary}};
     background: {{bgPanel}};
@@ -155,22 +150,6 @@ QAbstractItemView#mapSearchResults {
     outline: none;
 }
 QAbstractItemView#mapSearchResults::item { min-height: 28px; padding: 3px 8px; }
-QListWidget {
-    color: {{textPrimary}};
-    background: {{bgInput}};
-    border: 1px solid {{borderSubtle}};
-    border-radius: 6px;
-    padding: 3px;
-    outline: none;
-    selection-background-color: {{bgSelected}};
-    selection-color: {{textPrimary}};
-    font-size: 13px;
-    font-weight: 400;
-}
-QListWidget::item { padding: 0px; border: none; border-radius: 4px; min-height: 20px; }
-QListWidget::item:hover { background: {{bgHover}}; }
-QListWidget::item:selected { background: {{bgSelected}}; color: {{textPrimary}}; }
-
 QWidget#managementPage, QStackedWidget#managementCard, QFrame#emptyState {
     background: {{bgPanel}};
     border: none;
@@ -233,7 +212,6 @@ QFrame#adminRail { background: {{bgCanvas}}; border-right: 1px solid {{borderSub
 QFrame#plannerRail { background: {{bgPanel}}; border-radius: 19px; }
 QDialog#loginWindow { background: {{bgPanel}}; }
 QLabel#appTitle { font-size: 17px; font-weight: 600; }
-QLabel#optionTitle { font-size: 14px; font-weight: 500; }
 QLabel#optionValue { font-size: 15px; font-weight: 600; }
 QLabel#sectionTitle { font-size: 15px; font-weight: 600; padding: 3px 4px 0 4px; }
 QPushButton#iconButton { padding: 0; border-radius: 7px; }
@@ -249,16 +227,12 @@ QPushButton#task:hover, QPushButton#route:hover, QPushButton#section:hover { bac
 QPushButton#task:checked, QPushButton#section:checked, QPushButton#route:checked {
     color: {{accent}}; background: {{accentSoft}}; font-weight: 600;
 }
-QPushButton#task:focus, QPushButton#section:focus, QPushButton#route:focus, QPushButton#iconButton:focus, QPushButton#textButton:focus {
-    border: 1px solid {{borderFocus}};
-}
 QFrame#endpoints { background: {{bgCanvas}}; border-radius: 11px; }
 QComboBox#place {
     font-size: 15px; font-weight:500; padding: 0 26px 0 12px;
     background: transparent; border: 1px solid transparent; border-radius: 7px;
 }
 QComboBox#place:hover {background: {{bgHover}};}
-QComboBox#place:focus {border-color: {{borderFocus}};}
 QFrame#mapBar { background: {{bgPanel}}; border-radius: 13px; }
 QSlider::groove:horizontal { height:4px; border-radius:2px; background: {{bgTrack}}; }
 QSlider::sub-page:horizontal { background: {{accent}}; border-radius:2px; }
