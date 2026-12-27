@@ -10,20 +10,32 @@ class PlanningPage : public QWidget {
     Atlas *atlas;
     QVBoxLayout *railLayout;
     QButtonGroup *taskGroup;
-    QWidget *inputs, *endpoints, *routes, *candidates, *player, *tools, *zoomBar, *hintCard;
-    QComboBox *from, *to, *display;
-    QListWidget *choices;
-    QTreeWidget *detail;
+    QWidget *inputs, *endpoints, *routes, *metrics, *player, *tools, *zoomBar, *hintCard;
+    QComboBox *from, *to;
+    QSet<int> candidates;
+    QPushButton *cancelSearch, *backToBest;
     QLabel *mapHint, *title, *summary, *method, *message;
     QPushButton *play, *next, *cancelRoad, *emptyAction, *zoomOut, *zoomIn, *toggle;
     QSlider *scrubber;
     std::array<QPushButton *, 3> option;
-    std::array<QLabel *, 3> value, info, supply, swatch;
+    std::array<QLabel *, 3> value;
+    void showComponents();
     std::array<Result, 5> answers;
     Mode mode = Distance;
     QTimer timer;
     int generation = 0;
-    bool pickStart = true, busy = false;
+    bool busy = false;
+    Mode routeMode = Distance, previousRoute = Distance;
+    int lastTask = -1, moving = -1;
+    QLineEdit *mapSearch;
+    QStandardItemModel *searchModel;
+    QUndoStack moves;
+    void refreshSearch();
+    void placeAt(QPointF);
+    void beginPlace(int);
+    void connectFrom(int);
+    void clearRoutes();
+    void compareSite(int);
     std::jthread worker;
 
     int task() const { return taskGroup->checkedId(); }
@@ -31,6 +43,7 @@ class PlanningPage : public QWidget {
     void buildSide(QVBoxLayout *);
     void refresh(bool record);
     void selectRoute(Mode);
+    void startSupply();
     void render(int);
     void step();
     void pause();
@@ -39,10 +52,10 @@ class PlanningPage : public QWidget {
     void mapMenu(int, int, QPointF, QPoint);
     void resetMap(int removed = -1);
     void resizeEvent(QResizeEvent *) override;
-    bool eventFilter(QObject *, QEvent *) override;
 
   public:
-    bool connecting() const { return atlas->source >= 0; }
+    void cancelAction();
+    bool connecting() const { return atlas->source >= 0 || atlas->placing; }
     void cancelConnection();
     PlanningPage(Store &, QButtonGroup *, QVBoxLayout *, QWidget *);
 };

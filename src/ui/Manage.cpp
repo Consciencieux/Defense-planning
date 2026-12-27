@@ -185,7 +185,10 @@ int ManagementPage::rowForRecord(int record) const {
 
 void ManagementPage::selectRecord(int record) {
     int row = rowForRecord(record);
-    if (row < 0 && table->rowCount() > 0) row = 0;
+    if (row < 0 && !searchField->text().isEmpty()) {
+        searchField->clear();
+        row = rowForRecord(record);
+    }
     if (row < 0) return;
     table->selectRow(row);
     table->scrollToItem(table->item(row, 0));
@@ -295,6 +298,7 @@ void ManagementPage::removeCurrent() {
         data.logs.removeAt(index);
     }
     if (persist(this, db, data, kind == Logs ? QString() : "删除" + nouns[kind] + " " + name)) {
+        table->setCurrentCell(-1, -1);
         refresh();
         emit changed();
     }
@@ -353,13 +357,16 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
     }
     outer->addLayout(form);
 
-    QList<QWidget *> inputs;
+    QWidget *invalid = nullptr;
+    auto fail = [&](QWidget *field, QString reason) {
+        invalid = field;
+        return reason;
+    };
     auto field = [&](const QString &label, const QString &value) {
         auto *input = new QLineEdit(value);
         input->setMaxLength(64);
         input->setAccessibleName(label);
         form->addRow(Ui::label(label, "fieldLabel"), input);
-        inputs << input;
         return input;
     };
     auto number = [&](const QString &label, int value, int low, int high = 999999) {
@@ -368,7 +375,6 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
         input->setValue(value);
         input->setAccessibleName(label);
         form->addRow(Ui::label(label, "fieldLabel"), input);
-        inputs << input;
         return input;
     };
     auto combo = [&](const QString &label, const QStringList &list, int index) {
@@ -377,7 +383,6 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
         input->setCurrentIndex(index);
         input->setAccessibleName(label);
         form->addRow(Ui::label(label, "fieldLabel"), input);
-        inputs << input;
         return input;
     };
 
@@ -390,9 +395,9 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
         auto *supply = number("补给（份）", create ? 0 : graph.regions[row].supply, 0);
         apply = [&, name, supply]() -> QString {
             item = name->text().trimmed();
-            if (item.isEmpty()) return "请输入地名。";
+            if (item.isEmpty()) return fail(name, "请输入地名。");
             for (int i = 0; i < int(graph.regions.size()); ++i)
-                if (i != row && db.name(i) == item) return "该地名已存在。";
+                if (i != row && db.name(i) == item) return fail(name, "该地名已存在。");
             Region region{item.toStdString(), supply->value()};
             if (create) {
                 graph.regions.push_back(region);
@@ -415,11 +420,11 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
         auto *length = number("里程（里）", road.length, 1), *risk = number("危险值", road.risk, 0);
         apply = [&, a, b, length, risk]() -> QString {
             Road value{a->currentIndex(), b->currentIndex(), length->value(), risk->value()};
-            if (value.a == value.b) return "道路两端必须选择不同地域。";
+            if (value.a == value.b) return fail(b, "道路两端必须选择不同地域。");
             for (int i = 0; i < int(graph.roads.size()); ++i) {
                 auto old = graph.roads[i];
                 if (i != row && std::minmax(old.a, old.b) == std::minmax(value.a, value.b))
-                    return "这两个地域之间已有道路。";
+                    return fail(b, "这两个地域之间已有道路。");
             }
             item = a->currentText() + " 至 " + b->currentText();
             if (create)
@@ -453,16 +458,16 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
         auto *home = field("籍贯", user["home"].toString());
         apply = [&, id, password, confirm, name, gender, age, home, user]() mutable -> QString {
             item = id->text().trimmed();
-            if (item.isEmpty()) return "请输入账号。";
+            if (item.isEmpty()) return fail(id, "请输入账号。");
             if (create) {
-                if (password->text().isEmpty()) return "请输入密码。";
-                if (confirm->text().isEmpty()) return "请再次输入密码。";
-                if (password->text() != confirm->text()) return "两次输入的密码不一致。";
+                if (password->text().isEmpty()) return fail(password, "请输入密码。");
+                if (confirm->text().isEmpty()) return fail(confirm, "请再次输入密码。");
+                if (password->text() != confirm->text()) return fail(confirm, "两次输入的密码不一致。");
             }
-            if (name->text().trimmed().isEmpty()) return "请输入姓名。";
-            if (home->text().trimmed().isEmpty()) return "请输入籍贯。";
+            if (name->text().trimmed().isEmpty()) return fail(name, "请输入姓名。");
+            if (home->text().trimmed().isEmpty()) return fail(home, "请输入籍贯。");
             for (int i = 0; i < data.users.size(); ++i)
-                if ((create || i != row) && data.users[i]["id"] == item) return "该账号已存在。";
+                if ((create || i != row) && data.users[i]["id"] == item) return fail(id, "该账号已存在。");
             user["id"] = item;
             user["name"] = name->text().trimmed();
             user["home"] = home->text().trimmed();
@@ -476,36 +481,22 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
             return {};
         };
     } else {
-        auto *event = field("操作记录", data.logs[row]["event"].toString());
-        event->setMaxLength(1024);
+        auto *event = new QPlainTextEdit;
+        event->setPlainText(data.logs[row]["event"].toString());
+        event->setAccessibleName("操作记录");
+        form->addRow(Ui::label("操作记录", "fieldLabel"), event);
         apply = [&, event]() -> QString {
-            if (event->text().trimmed().isEmpty()) return "请输入操作记录。";
-            data.logs[row]["event"] = event->text().trimmed();
+            if (event->toPlainText().trimmed().isEmpty()) return fail(event, "请输入操作记录。");
+            data.logs[row]["event"] = event->toPlainText();
             return {};
         };
     }
 
     auto *error = Ui::label("", "error");
+    error->setParent(&dialog);
     error->setWordWrap(true);
     error->hide();
-    outer->addWidget(error);
-    for (QWidget *input : inputs) {
-        if (auto *edit = qobject_cast<QLineEdit *>(input))
-            QObject::connect(edit, &QLineEdit::textChanged, &dialog, [error] {
-                error->clear();
-                error->hide();
-            });
-        else if (auto *spin = qobject_cast<QSpinBox *>(input))
-            QObject::connect(spin, QOverload<int>::of(&QSpinBox::valueChanged), &dialog, [error](int) {
-                error->clear();
-                error->hide();
-            });
-        else if (auto *comboBox = qobject_cast<QComboBox *>(input))
-            QObject::connect(comboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), &dialog, [error](int) {
-                error->clear();
-                error->hide();
-            });
-    }
+    QMetaObject::Connection clearError;
     outer->addSpacing(2);
     outer->addWidget(Ui::hairline());
     outer->addSpacing(2);
@@ -523,8 +514,26 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
         data = db;
         auto reason = apply();
         if (!reason.isEmpty()) {
+            QObject::disconnect(clearError);
+            int index;
+            QFormLayout::ItemRole role;
+            form->getWidgetPosition(invalid, &index, &role);
+            if (form->indexOf(error) >= 0) {
+                auto old = form->takeRow(error);
+                delete old.fieldItem;
+                form->getWidgetPosition(invalid, &index, &role);
+            }
+            form->insertRow(index + 1, error);
             error->setText(reason);
             error->show();
+            invalid->setFocus();
+            if (auto *edit = qobject_cast<QLineEdit *>(invalid))
+                clearError = QObject::connect(edit, &QLineEdit::textChanged, error, &QWidget::hide);
+            else if (auto *text = qobject_cast<QPlainTextEdit *>(invalid))
+                clearError = QObject::connect(text, &QPlainTextEdit::textChanged, error, &QWidget::hide);
+            else
+                clearError = QObject::connect(qobject_cast<QComboBox *>(invalid), &QComboBox::currentIndexChanged,
+                                              error, &QWidget::hide);
             return;
         }
         data.graph.build();

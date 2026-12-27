@@ -6,15 +6,10 @@
 class Atlas : public QGraphicsView {
     Store &db;
     int roadAt(QPointF) const;
-    int drag = -1;
-    bool moved = false;
-    bool layoutEditing = false;
     qreal minimumScale = 0;
     QMargins overlayMargins;
     QPoint press;
     QList<QRectF> labels;
-    QRectF alternateTag;
-    bool onAlternate(QPointF) const;
     QVariantAnimation travel;
     int hover = -1;
     QPainterPath roadPath(int) const;
@@ -29,8 +24,13 @@ class Atlas : public QGraphicsView {
     void resizeEvent(QResizeEvent *) override;
 
   public:
-    QList<QPointF> draft;
-    const QList<QPointF> &positions() const { return layoutEditing ? draft : db.positions; }
+    const QList<QPointF> &positions() const { return db.positions; }
+    QList<int> winners, disconnected;
+    int selectedRoad = -1;
+    bool placing = false;
+    std::function<void(QPointF)> place;
+    std::function<void(int)> selectRoad;
+    void locateRoad(int);
     explicit Atlas(Store &, QWidget *parent = nullptr);
     QList<int> chosen;
     std::vector<int> active;
@@ -38,11 +38,9 @@ class Atlas : public QGraphicsView {
     int endNode = -1;
     int focusNode = -1;
     int layer = 0, preview = -1;
-    QString caption, alternateCaption;
-    std::vector<int> alternate;
     int markedRoad = -1, markedNode = -1, source = -1;
-    std::function<void(int)> select, relocate;
-    std::function<void()> viewChanged, switchRoute;
+    std::function<void(int)> select;
+    std::function<void()> viewChanged;
     std::function<void(int, int, QPointF, QPoint)> context;
     void fit();
     void locate(int);
@@ -50,5 +48,4 @@ class Atlas : public QGraphicsView {
     void zoom(double);
     bool atMinimumZoom() const;
     bool atMaximumZoom() const;
-    void setLayoutEditing(bool);
 };

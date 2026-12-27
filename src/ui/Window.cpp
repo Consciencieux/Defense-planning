@@ -28,7 +28,7 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
         b->setFixedHeight(db.admin ? 34 : 32);
         b->setShortcut(QKeySequence(QString("Ctrl+%1").arg(id + 1)));
         b->setToolTip(name + "  " + b->shortcut().toString(QKeySequence::NativeText));
-        Ui::glyph(b, icon);
+        if (db.admin) Ui::glyph(b, icon);
         navigation->addButton(b, id);
         box->addWidget(b, db.admin ? 0 : 1);
     };
@@ -61,7 +61,8 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
         layout->addWidget(planning, 0, 0);
         auto *inset = new QHBoxLayout;
         inset->setContentsMargins(16, 16, 16, 16);
-        inset->addWidget(rail);
+        inset->addWidget(rail, 0, Qt::AlignTop);
+        rail->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Maximum);
         inset->addStretch();
         layout->addLayout(inset, 0, 0);
         rail->raise();
@@ -93,10 +94,8 @@ void Window::refreshData() {
 void Window::keyPressEvent(QKeyEvent *event) {
     if (event->key() == Qt::Key_Escape) {
         auto *page = findChild<PlanningPage *>();
-        if (page && page->connecting()) {
-            page->cancelConnection();
-            return;
-        }
+        if (page) page->cancelAction();
+        return;
     }
     QDialog::keyPressEvent(event);
 }
