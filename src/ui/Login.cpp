@@ -1,44 +1,58 @@
 #include "Login.h"
-#include "Controls.h"
+#include "Workspace.h"
 
 LoginDialog::LoginDialog(Store &store, Store &demo, QWidget *parent) : QDialog(parent), db(store), sample(demo) {
+    setObjectName("loginWindow");
     setWindowTitle("大周防务建设规划系统");
-    setFixedWidth(418);
-    auto form = new QVBoxLayout(this);
-    form->setContentsMargins(32, 28, 32, 28);
-    form->setSpacing(12);
-    form->addWidget(Ui::label("账号登录", "pageTitle"));
-    auto field = [&](QString text) {
-        auto label = Ui::label(text);
-        auto input = new QLineEdit;
+    auto *form = new QVBoxLayout(this);
+    form->setSizeConstraint(QLayout::SetFixedSize);
+    form->setContentsMargins(32, 28, 32, 30);
+    form->setSpacing(8);
+    auto *header = new QHBoxLayout;
+    header->addWidget(Ui::label("登录", "pageTitle"));
+    header->addStretch();
+    header->addWidget(Ui::themeButton());
+    form->addLayout(header);
+    form->addSpacing(10);
+    auto field = [&](const QString &text) {
+        auto *label = Ui::label(text, "fieldLabel");
+        auto *input = new QLineEdit;
+        input->setFixedSize(296, 32);
         label->setBuddy(input);
         input->setAccessibleName(text);
         form->addWidget(label);
         form->addWidget(input);
+        form->addSpacing(4);
         return input;
     };
     id = field("账号");
     password = field("密码");
     password->setEchoMode(QLineEdit::Password);
     reveal = new QCheckBox("显示密码");
-    form->addWidget(reveal);
+    form->addWidget(reveal, 0, Qt::AlignLeft);
     connect(reveal, &QCheckBox::toggled, this,
             [this](bool on) { password->setEchoMode(on ? QLineEdit::Normal : QLineEdit::Password); });
     error = Ui::label("", "error");
     error->setWordWrap(true);
     error->hide();
     form->addWidget(error);
-    for (auto input : {id, password})
+    form->addSpacing(6);
+    for (auto *input : {id, password})
         connect(input, &QLineEdit::textChanged, error, &QLabel::hide);
+
     submit = Ui::button("登录", "primary");
+    submit->setFixedHeight(34);
     submit->setDefault(true);
     form->addWidget(submit);
     connect(submit, &QPushButton::clicked, this, [this] { enter(db); });
-    form->addSpacing(14);
-    form->addWidget(Ui::label("课程演示使用独立数据，退出程序后重置。", "muted"));
-    auto roles = new QHBoxLayout;
+    form->addSpacing(12);
+    form->addWidget(Ui::hairline());
+    form->addSpacing(6);
+    auto *roles = new QHBoxLayout;
+    roles->setSpacing(8);
     for (bool admin : {false, true}) {
-        auto role = Ui::button(admin ? "管理员演示" : "研究员演示");
+        auto *role = Ui::button(admin ? "管理员演示" : "研究员演示");
+        role->setFixedHeight(32);
         roles->addWidget(role);
         connect(role, &QPushButton::clicked, this, [this, admin] {
             sample.account = admin ? "演示管理员" : "演示研究员";
@@ -51,6 +65,7 @@ LoginDialog::LoginDialog(Store &store, Store &demo, QWidget *parent) : QDialog(p
     form->addLayout(roles);
     id->setFocus();
 }
+
 void LoginDialog::enter(Store &store) {
     QString reason;
     if (!store.login(id->text().trimmed(), password->text()))

@@ -60,4 +60,4 @@ CTest 运行 [planning.cpp](../tests/planning.cpp)。测试图有四个地域。
 
 ## 源码打包
 
-保留根目录的 CMakeLists.txt、README.md、CHANGELOG.md，以及 src、resources、data、tests 和 docs 目录。CMake 会把初始地图、样式和下拉箭头编入应用。构建目录、[个人存档](DATA.md)和 IDE 缓存无需打包。
+保留根目录的 CMakeLists.txt、README.md、CHANGELOG.md，以及 src、resources、data、tests 和 docs 目录。CMake 会把初始地图、主题样式模板和 SVG 线性图标编入应用。若系统缺少 SVG 图片插件，程序会用同一套 1.5px 矢量绘制生成高清图标缓存。构建目录、[个人存档](DATA.md)、主题图标缓存和 IDE 缓存无需打包。

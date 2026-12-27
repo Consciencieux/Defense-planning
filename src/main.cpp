@@ -1,13 +1,17 @@
 #include "ui/Login.h"
 #include "ui/Window.h"
+#include "ui/Theme.h"
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setApplicationName("Dazhou");
     app.setApplicationDisplayName("大周防务建设规划系统");
+    app.setOrganizationName("cn.course");
     app.setStyle("Fusion");
-    QFile style(":/resources/style.qss");
-    if (style.open(QIODevice::ReadOnly)) app.setStyleSheet(QString::fromUtf8(style.readAll()));
+    QFont font = app.font();
+    font.setWeight(QFont::Normal);
+    app.setFont(font);
+    UiTheme::instance().restore();
 
     Store db, sample;
     sample.demo = true;

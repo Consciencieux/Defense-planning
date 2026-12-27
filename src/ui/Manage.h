@@ -11,7 +11,7 @@ class ManagementPage : public QWidget {
     Q_OBJECT
     Store &db;
     Kind kind;
-    QLabel *countLabel, *emptyTitle;
+    QLabel *emptyTitle;
     QPushButton *addButton, *editButton, *removeButton;
     QLineEdit *searchField = nullptr;
     QComboBox *accountFilter = nullptr;

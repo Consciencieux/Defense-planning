@@ -1,12 +1,11 @@
 #include "Manage.h"
 #include "Controls.h"
+#include "Icons.h"
+#include "Theme.h"
 #include <algorithm>
 
 namespace {
 const QStringList nouns{"地域", "道路", "研究员", "日志"};
-bool numericColumn(Kind kind, int column) {
-    return kind == Users && column == 3;
-}
 
 bool persist(QWidget *parent, Store &db, Store data, const QString &event) {
     if (auto error = data.save(event); !error.isEmpty()) {
@@ -29,25 +28,44 @@ bool confirmDelete(QWidget *parent, const QString &message) {
 } // namespace
 
 ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidget(parent), db(store), kind(type) {
+    setObjectName("managementPage");
+    setAttribute(Qt::WA_StyledBackground, true);
     auto *outer = new QVBoxLayout(this);
-    outer->setContentsMargins(20, 6, 20, 20);
-    outer->setSpacing(18);
-
+    outer->setContentsMargins(22, 18, 22, 16);
+    outer->setSpacing(0);
+    outer->addWidget(Ui::label(kind == Users ? "研究员" : "使用日志", "panelTitle"));
+    outer->addSpacing(14);
     auto *header = new QHBoxLayout;
-    countLabel = Ui::label("", "count");
-    if (kind == Logs) countLabel->setMinimumWidth(150);
-    header->addWidget(countLabel);
+    header->setSpacing(8);
+    searchField = new QLineEdit;
+    searchField->setPlaceholderText(kind == Users ? "搜索账号、姓名或籍贯" : "搜索时间、账号或操作");
+    searchField->setClearButtonEnabled(false);
+    searchField->setAccessibleName(kind == Users ? "搜索研究员" : "搜索日志");
+    searchField->setMinimumWidth(220);
+    searchField->setMaximumWidth(280);
+    searchField->setFixedHeight(32);
+    auto *find = new QShortcut(QKeySequence::Find, this);
+    connect(find, &QShortcut::activated, this, [this] {
+        searchField->setFocus();
+        searchField->selectAll();
+    });
+    const QColor mutedColor = UiTheme::instance().palette().textMuted;
+    QAction *searchIcon =
+        searchField->addAction(Ui::lineIcon(Ui::LineIcon::Search, mutedColor), QLineEdit::LeadingPosition);
+    QAction *clearIcon =
+        searchField->addAction(Ui::lineIcon(Ui::LineIcon::Close, mutedColor), QLineEdit::TrailingPosition);
+    clearIcon->setVisible(false);
+    clearIcon->setToolTip("清除搜索");
+    connect(clearIcon, &QAction::triggered, searchField, &QLineEdit::clear);
+    connect(searchField, &QLineEdit::textChanged, this,
+            [clearIcon](const QString &text) { clearIcon->setVisible(!text.isEmpty()); });
+    header->addWidget(searchField);
     if (kind == Logs) {
-        searchField = new QLineEdit;
-        searchField->setPlaceholderText("搜索时间、账号或操作");
-        searchField->setClearButtonEnabled(true);
-        searchField->setAccessibleName("搜索日志");
-        searchField->setMinimumWidth(190);
-        header->addWidget(searchField);
         accountFilter = new QComboBox;
         accountFilter->addItem("全部账号");
         accountFilter->setAccessibleName("按账号筛选日志");
-        accountFilter->setMinimumWidth(110);
+        accountFilter->setMinimumWidth(118);
+        accountFilter->setFixedHeight(32);
         header->addWidget(accountFilter);
     }
     header->addStretch();
@@ -55,23 +73,34 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
     removeButton = Ui::button("删除", "danger");
     addButton = Ui::button("新增" + nouns[kind], "primary");
     addButton->setVisible(kind != Logs);
+    for (auto *button : {editButton, removeButton, addButton})
+        button->setFixedHeight(32);
+    addButton->setIcon(Ui::lineIcon(Ui::LineIcon::Plus, UiTheme::instance().palette().accentButtonText));
+    addButton->setIconSize(QSize(14, 14));
     header->addWidget(editButton);
     header->addWidget(removeButton);
     header->addWidget(addButton);
+    connect(&UiTheme::instance(), &UiTheme::changed, this, [this, searchIcon, clearIcon] {
+        searchIcon->setIcon(Ui::lineIcon(Ui::LineIcon::Search, UiTheme::instance().palette().textMuted));
+        clearIcon->setIcon(Ui::lineIcon(Ui::LineIcon::Close, UiTheme::instance().palette().textMuted));
+        addButton->setIcon(Ui::lineIcon(Ui::LineIcon::Plus, UiTheme::instance().palette().accentButtonText));
+    });
     outer->addLayout(header);
+    outer->addSpacing(16);
 
     content = new QStackedWidget;
-    QStringList columns = kind == Users ? QStringList{"账号", "姓名", "性别", "年龄", "籍贯"}
-                                        : QStringList{"时间", "账号", "操作"};
+    content->setObjectName("managementCard");
+    QStringList columns =
+        kind == Users ? QStringList{"账号", "姓名", "性别", "年龄", "籍贯"} : QStringList{"时间", "账号", "操作"};
     table = new QTableWidget(0, columns.size());
     table->setHorizontalHeaderLabels(columns);
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setSelectionMode(QAbstractItemView::SingleSelection);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table->verticalHeader()->hide();
-    table->verticalHeader()->setDefaultSectionSize(36);
+    table->verticalHeader()->setDefaultSectionSize(38);
     table->setShowGrid(false);
-    table->setAlternatingRowColors(true);
+    table->setAlternatingRowColors(false);
     table->setFocusPolicy(Qt::StrongFocus);
     table->setAccessibleName(nouns[kind]);
     for (auto key : {Qt::Key_Return, Qt::Key_Enter}) {
@@ -82,7 +111,7 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
     content->addWidget(table);
 
     auto *empty = new QFrame;
-    empty->setProperty("card", true);
+    empty->setObjectName("emptyState");
     auto *emptyLayout = new QVBoxLayout(empty);
     emptyLayout->setAlignment(Qt::AlignCenter);
     emptyTitle = Ui::label("暂无" + nouns[kind], "sectionTitle");
@@ -92,28 +121,28 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
     outer->addWidget(content, 1);
 
     auto *headerView = table->horizontalHeader();
+    headerView->setFixedHeight(36);
     if (kind == Users) {
         for (int column = 0; column < 5; ++column)
-            headerView->setSectionResizeMode(column, QHeaderView::Fixed);
-        headerView->setSectionResizeMode(4, QHeaderView::Stretch);
-        table->setColumnWidth(0, 150);
-        table->setColumnWidth(1, 140);
-        table->setColumnWidth(2, 90);
-        table->setColumnWidth(3, 90);
+            headerView->setSectionResizeMode(column, QHeaderView::Stretch);
     } else {
         headerView->setSectionResizeMode(0, QHeaderView::Fixed);
         headerView->setSectionResizeMode(1, QHeaderView::Fixed);
         headerView->setSectionResizeMode(2, QHeaderView::Stretch);
-        table->setColumnWidth(0, 190);
-        table->setColumnWidth(1, 130);
+        table->setColumnWidth(0, 200);
+        table->setColumnWidth(1, 140);
     }
     headerView->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
-    for (int column = 0; column < table->columnCount(); ++column) {
-        auto *item = table->horizontalHeaderItem(column);
-        if (item)
-            item->setTextAlignment(numericColumn(kind, column) ? Qt::AlignRight | Qt::AlignVCenter
-                                                               : Qt::AlignLeft | Qt::AlignVCenter);
-    }
+    table->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(table, &QWidget::customContextMenuRequested, this, [this](QPoint point) {
+        auto *item = table->itemAt(point);
+        if (!item) return;
+        table->selectRow(item->row());
+        QMenu menu(this);
+        menu.addAction("编辑", editButton, &QPushButton::click);
+        menu.addAction("删除", removeButton, &QPushButton::click);
+        menu.exec(table->viewport()->mapToGlobal(point));
+    });
 
     connect(addButton, &QPushButton::clicked, this, [this] {
         if (!editRecord(this, db, kind, -1)) return;
@@ -132,14 +161,13 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
     connect(removeButton, &QPushButton::clicked, this, &ManagementPage::removeCurrent);
     connect(table, &QTableWidget::itemSelectionChanged, this, [this] {
         bool selected = table->currentRow() >= 0;
-        editButton->setEnabled(selected);
-        removeButton->setEnabled(selected);
+        editButton->setVisible(selected);
+        removeButton->setVisible(selected);
     });
-    if (kind == Logs) {
-        connect(searchField, &QLineEdit::textChanged, this, &ManagementPage::refresh);
+    connect(searchField, &QLineEdit::textChanged, this, &ManagementPage::refresh);
+    if (kind == Logs)
         connect(accountFilter, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
                 &ManagementPage::refresh);
-    }
     refresh();
 }
 
@@ -175,18 +203,22 @@ void ManagementPage::refresh() {
         for (int column = 0; column < values.size(); ++column) {
             auto *cell = new QTableWidgetItem(values[column]);
             cell->setToolTip(values[column]);
-            cell->setTextAlignment(numericColumn(kind, column) ? Qt::AlignRight | Qt::AlignVCenter
-                                                               : Qt::AlignLeft | Qt::AlignVCenter);
             table->setItem(row, column, cell);
         }
     };
     if (kind == Users) {
+        const QString search = searchField->text().trimmed();
         for (int i = 0; i < db.users.size(); ++i) {
             auto user = db.users[i];
             if (user["admin"].toBool()) continue;
+            const QString id = user["id"].toString();
+            const QString name = user["name"].toString();
+            const QString home = user["home"].toString();
+            if (!search.isEmpty() && !id.contains(search, Qt::CaseInsensitive) &&
+                !name.contains(search, Qt::CaseInsensitive) && !home.contains(search, Qt::CaseInsensitive))
+                continue;
             userIndexes << i;
-            insert({user["id"].toString(), user["name"].toString(), user["gender"].toString(),
-                    QString::number(user["age"].toInt()), user["home"].toString()});
+            insert({id, name, user["gender"].toString(), QString::number(user["age"].toInt()), home});
         }
     } else {
         QStringList accounts{"全部账号"};
@@ -218,24 +250,25 @@ void ManagementPage::refresh() {
         }
     }
     const int count = table->rowCount();
-    const QStringList units{"个", "条", "名", "条"};
     if (kind == Logs) {
         const int total = db.logs.size();
-        const bool filtering = !searchField->text().trimmed().isEmpty() || accountFilter->currentIndex() > 0;
-        countLabel->setText(filtering ? QString("显示 %1 / 共 %2 条").arg(count).arg(total)
-                                      : QString("共 %1 条").arg(total));
         emptyTitle->setText(total > 0 ? "没有匹配的日志" : "暂无日志");
     } else {
-        countLabel->setText(QString("共 %1 %2").arg(count).arg(units[kind]));
-        emptyTitle->setText("暂无" + nouns[kind]);
+        const int total = int(std::count_if(db.users.cbegin(), db.users.cend(),
+                                            [](const QJsonValue &user) { return !user["admin"].toBool(); }));
+        const bool filtering = !searchField->text().trimmed().isEmpty();
+        emptyTitle->setText(filtering && total > 0 ? "没有匹配的研究员" : "暂无" + nouns[kind]);
     }
     content->setCurrentWidget(count ? qobject_cast<QWidget *>(table) : content->widget(1));
     if (count) {
         int row = selected >= 0 ? rowForRecord(selected) : -1;
-        table->selectRow(row >= 0 ? row : 0);
+        if (row >= 0)
+            table->selectRow(row);
+        else
+            table->clearSelection();
     }
-    editButton->setEnabled(count > 0);
-    removeButton->setEnabled(count > 0);
+    editButton->setVisible(count > 0 && table->currentRow() >= 0);
+    removeButton->setVisible(count > 0 && table->currentRow() >= 0);
 }
 
 void ManagementPage::removeCurrent() {
@@ -248,8 +281,8 @@ void ManagementPage::removeCurrent() {
     if (kind == Logs) {
         QString event = table->item(row, 2)->text();
         if (event.size() > 120) event = event.left(119) + "…";
-        message = "确定删除这条日志吗？\n\n时间：" + table->item(row, 0)->text() +
-                  "\n账号：" + table->item(row, 1)->text() + "\n操作：" + event;
+        message = "确定删除这条日志吗？\n\n时间：" + table->item(row, 0)->text() + "\n账号：" +
+                  table->item(row, 1)->text() + "\n操作：" + event;
     } else {
         message = "确定删除" + nouns[kind] + "“" + name + "”吗？";
     }
@@ -300,18 +333,21 @@ bool removeMapRecord(QWidget *parent, Store &db, Kind kind, int index) {
 bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location, int first, int second) {
     bool create = row < 0;
     QDialog dialog(parent);
+    dialog.setObjectName("editorDialog");
     dialog.setWindowTitle((create ? "新增" : "编辑") + nouns[kind]);
-    dialog.setMinimumWidth(440);
+    dialog.setMinimumWidth(460);
     auto *outer = new QVBoxLayout(&dialog);
-    outer->setContentsMargins(26, 24, 26, 24);
-    outer->setSpacing(18);
+    outer->setContentsMargins(28, 24, 28, 22);
+    outer->setSpacing(12);
     auto *form = new QFormLayout;
+    form->setRowWrapPolicy(QFormLayout::DontWrapRows);
+    form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
-    form->setHorizontalSpacing(16);
-    form->setVerticalSpacing(13);
+    form->setHorizontalSpacing(22);
+    form->setVerticalSpacing(11);
     if (kind == Logs) {
-        auto *context = Ui::label(db.logs[row]["time"].toString() + "  " + db.logs[row]["account"].toString(),
-                                  "muted");
+        auto *context =
+            Ui::label(db.logs[row]["time"].toString() + "  " + db.logs[row]["account"].toString(), "muted");
         context->setTextInteractionFlags(Qt::TextSelectableByMouse);
         outer->addWidget(context);
     }
@@ -322,7 +358,7 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
         auto *input = new QLineEdit(value);
         input->setMaxLength(64);
         input->setAccessibleName(label);
-        form->addRow(label, input);
+        form->addRow(Ui::label(label, "fieldLabel"), input);
         inputs << input;
         return input;
     };
@@ -331,7 +367,7 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
         input->setRange(low, high);
         input->setValue(value);
         input->setAccessibleName(label);
-        form->addRow(label, input);
+        form->addRow(Ui::label(label, "fieldLabel"), input);
         inputs << input;
         return input;
     };
@@ -340,7 +376,7 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
         input->addItems(list);
         input->setCurrentIndex(index);
         input->setAccessibleName(label);
-        form->addRow(label, input);
+        form->addRow(Ui::label(label, "fieldLabel"), input);
         inputs << input;
         return input;
     };
@@ -404,7 +440,7 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
             confirm = field("确认密码", {});
             confirm->setEchoMode(QLineEdit::Password);
         }
-        form->addRow(reveal);
+        form->addRow(new QLabel, reveal);
         QObject::connect(reveal, &QCheckBox::toggled, &dialog, [password, confirm](bool on) {
             const auto mode = on ? QLineEdit::Normal : QLineEdit::Password;
             password->setEchoMode(mode);
@@ -451,20 +487,33 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
 
     auto *error = Ui::label("", "error");
     error->setWordWrap(true);
+    error->hide();
     outer->addWidget(error);
     for (QWidget *input : inputs) {
         if (auto *edit = qobject_cast<QLineEdit *>(input))
-            QObject::connect(edit, &QLineEdit::textChanged, &dialog, [error] { error->clear(); });
+            QObject::connect(edit, &QLineEdit::textChanged, &dialog, [error] {
+                error->clear();
+                error->hide();
+            });
         else if (auto *spin = qobject_cast<QSpinBox *>(input))
-            QObject::connect(spin, QOverload<int>::of(&QSpinBox::valueChanged), &dialog,
-                             [error](int) { error->clear(); });
+            QObject::connect(spin, QOverload<int>::of(&QSpinBox::valueChanged), &dialog, [error](int) {
+                error->clear();
+                error->hide();
+            });
         else if (auto *comboBox = qobject_cast<QComboBox *>(input))
-            QObject::connect(comboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), &dialog,
-                             [error](int) { error->clear(); });
+            QObject::connect(comboBox, QOverload<int>::of(&QComboBox::currentIndexChanged), &dialog, [error](int) {
+                error->clear();
+                error->hide();
+            });
     }
+    outer->addSpacing(2);
+    outer->addWidget(Ui::hairline());
+    outer->addSpacing(2);
     auto *actions = new QHBoxLayout;
     actions->addStretch();
     auto *cancel = Ui::button("取消"), *ok = Ui::button("保存", "primary");
+    cancel->setFixedSize(76, 32);
+    ok->setFixedSize(76, 32);
     ok->setDefault(true);
     actions->addWidget(cancel);
     actions->addWidget(ok);
@@ -475,6 +524,7 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
         auto reason = apply();
         if (!reason.isEmpty()) {
             error->setText(reason);
+            error->show();
             return;
         }
         data.graph.build();

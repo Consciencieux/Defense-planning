@@ -8,7 +8,7 @@ course-design/
 │   ├── core/          # 地域、道路、图、用户
 │   ├── algorithms/    # 各项规划算法
 │   ├── storage/       # 文件读写
-│   ├── ui/            # 窗口、页面、交互
+│   ├── ui/            # 窗口、页面、主题、矢量图标与交互
 │   ├── map/           # 地图绘制与交互
 │   └── main.cpp
 ├── resources/         # 图标、样式、视觉资源

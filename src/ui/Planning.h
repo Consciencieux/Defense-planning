@@ -2,48 +2,47 @@
 #include "map/Atlas.h"
 #include <QtWidgets>
 #include <thread>
+#include <array>
 
 class PlanningPage : public QWidget {
     Q_OBJECT
     Store &db;
     Atlas *atlas;
-    QButtonGroup *taskGroup, *metricGroup;
-    QStackedWidget *inputStack;
-    QComboBox *from, *to;
+    QVBoxLayout *railLayout;
+    QButtonGroup *taskGroup;
+    QWidget *inputs, *endpoints, *routes, *candidates, *player, *tools, *zoomBar, *hintCard;
+    QComboBox *from, *to, *display;
     QListWidget *choices;
-    QLabel *candidateCount, *mapHint, *mapLegend, *siteCriterion;
-    QComboBox *display;
-    QLabel *emptyHint;
-    QLabel *resultName, *resultValue, *resultHint, *method, *detail;
-    QScrollArea *resultScroll;
-    QPushButton *solve, *advancedToggle, *play, *next, *cancelRoad, *emptyAction, *zoomOut, *zoomIn;
-    QWidget *advancedArea, *bottomFill;
-    QVBoxLayout *sideLayout = nullptr;
+    QTreeWidget *detail;
+    QLabel *mapHint, *title, *summary, *method, *message;
+    QPushButton *play, *next, *cancelRoad, *emptyAction, *zoomOut, *zoomIn, *toggle;
+    QSlider *scrubber;
+    std::array<QPushButton *, 3> option;
+    std::array<QLabel *, 3> value, info, supply, swatch;
+    std::array<Result, 5> answers;
+    Mode mode = Distance;
     QTimer timer;
-    Result result;
-    int frame = -1;
     int generation = 0;
-    bool pickStart = true;
+    bool pickStart = true, busy = false;
     std::jthread worker;
 
-    Mode mode() const;
     int task() const { return taskGroup->checkedId(); }
-    void setTask(int);
-    void updateSelection();
-    void clearResult();
-    void updateInputSizing();
-    void updateEmptyState();
-    void showError(const QString &);
-    void compute();
+    void buildMap();
+    void buildSide(QVBoxLayout *);
+    void refresh(bool record);
+    void selectRoute(Mode);
     void render(int);
     void step();
+    void pause();
+    void logResult();
+    void setMapHint(const QString &);
     void mapMenu(int, int, QPointF, QPoint);
     void resetMap(int removed = -1);
-    void logResult();
+    void resizeEvent(QResizeEvent *) override;
+    bool eventFilter(QObject *, QEvent *) override;
 
   public:
     bool connecting() const { return atlas->source >= 0; }
     void cancelConnection();
-    PlanningPage(Store &, QHBoxLayout *, QWidget *parent = nullptr);
-    ~PlanningPage();
+    PlanningPage(Store &, QButtonGroup *, QVBoxLayout *, QWidget *);
 };

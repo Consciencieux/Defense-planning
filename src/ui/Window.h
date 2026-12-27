@@ -5,9 +5,7 @@
 class ManagementPage;
 
 class Window : public QDialog {
-    Store &db;
-    QStackedWidget *stack;
-    QButtonGroup *navigation;
+
     QList<ManagementPage *> managementPages;
     void refreshData();
     void keyPressEvent(QKeyEvent *) override;
