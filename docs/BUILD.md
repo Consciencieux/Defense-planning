@@ -4,7 +4,7 @@
 
 ## macOS
 
-安装 Xcode 命令行工具后，使用 Homebrew 安装依赖并编译程序。
+安装 Xcode 26 或更新版本的命令行工具后，使用 Homebrew 安装依赖并编译程序。
 
 ```sh
 brew install cmake qtbase
@@ -37,6 +37,20 @@ ctest --test-dir build -C Release --output-on-failure
 
 部署时复制整个 Release 目录，保留 Qt 动态库及 platforms 子目录。
 
+## Linux
+
+使用 Qt 6.12.1 的 Linux x64 SDK（glibc 2.39 或更新版本，例如 Ubuntu 24.04），安装 CMake、C++20 编译器及 Qt 所需的系统图形依赖。构建和打包：
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+cmake --install build --prefix "$PWD/build/release"
+./build/release/bin/Dazhou
+```
+
+打包需要 `patchelf`。运行需要系统的 X11/XWayland、OpenGL 和 XCB 相关库（Ubuntu 可安装 `libxcb-cursor0`、`libxkbcommon-x11-0`）。
+
 ## VS Code
 
 仓库的 `.vscode` 只保存可跨机器共用的设置。工程的 CMake 配置会导出 `build/compile_commands.json`，C/C++ 扩展从这里读取当前机器的 Qt 头文件、库路径和编译宏，不依赖手写的 Homebrew 或本机安装路径。首次打开项目，或删除过 `build` 目录后，先执行一次上面的 CMake 配置和构建，再在 VS Code 中执行 `Developer: Reload Window`。
@@ -54,4 +68,13 @@ ctest --test-dir build -C Release --output-on-failure
 
 ## 分发
 
-源码使用 Git 中的跟踪文件；构建产物和个人存档单独管理。Qt 运行库打包时保留平台插件。
+GitHub Actions 的 [Release 工作流](../.github/workflows/release.yml) 负责 macOS ARM64、Windows x64 和 Linux x64 的编译、测试和 Qt 运行库打包。手动运行工作流只生成构建产物，不发布。
+
+发布前将本次 `Unreleased` 内容归档到 `## X.Y.Z`，顶部保留空的 `Unreleased`，提交并推送到 `main`，再创建并推送对应标签：
+
+```sh
+git tag -a vX.Y.Z -m "vX.Y.Z"
+git push origin vX.Y.Z
+```
+
+工作流核对标签及对应更新记录，全部平台构建和测试通过后自动创建 Release，附上各平台压缩包和 SHA256SUMS.txt。macOS 包使用 ad hoc 签名，未经 Apple 公证；Windows 包未进行代码签名。

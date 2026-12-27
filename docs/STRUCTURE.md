@@ -2,6 +2,9 @@
 
 ```text
 course-design/
+├── .github/
+│   └── workflows/
+│       └── release.yml # 自动构建与发布
 ├── .vscode/           # VS Code 配置
 ├── CMakeLists.txt
 ├── src/

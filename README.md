@@ -2,7 +2,7 @@
 
 《数据结构与算法设计》课程设计，以可编辑的带权无向图演示三类规划任务。C++20、Qt 6 Widgets、CMake。
 
-macOS 打开 `Dazhou.app`，Windows 运行部署目录中的 `Dazhou.exe`。从源码编译见[构建指南](docs/BUILD.md)。
+从 [Releases](https://github.com/Consciencieux/Defense-planning/releases) 下载对应平台的压缩包并解压。macOS（Apple Silicon）打开 `Dazhou.app`，Windows 运行 `Dazhou.exe`，Linux 运行 `bin/Dazhou`。从源码编译见[构建指南](docs/BUILD.md)。
 
 ## 初始账号
 

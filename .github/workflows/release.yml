@@ -1,0 +1,197 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: '6.12.1'
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate release version and notes
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "version=snapshot" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || {
+            echo "::error::Expected a vX.Y.Z tag."
+            exit 1
+          }
+          git merge-base --is-ancestor HEAD origin/main || {
+            echo "::error::Release tag must point to a commit on main."
+            exit 1
+          }
+          awk -v heading="## ${tag#v}" '
+            $0 == heading { found = 1; active = 1; next }
+            active && /^## / { exit }
+            active { print }
+            END { if (!found) exit 1 }
+          ' CHANGELOG.md > release-notes.md
+          grep -q '[^[:space:]]' release-notes.md || {
+            echo "::error::The corresponding CHANGELOG section is empty."
+            exit 1
+          }
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
+
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            target: macos-arm64
+            qt_arch: clang_64
+            extension: zip
+          - runner: ubuntu-24.04
+            target: linux-x64
+            qt_arch: linux_gcc_64
+            extension: tar.gz
+          - runner: windows-2022
+            target: windows-x64
+            qt_arch: win64_msvc2022_64
+            extension: zip
+    runs-on: ${{ matrix.runner }}
+    env:
+      PACKAGE_NAME: Dazhou-${{ needs.prepare.outputs.version }}-${{ matrix.target }}.${{ matrix.extension }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: ${{ matrix.qt_arch }}
+          # aqtinstall 3.3.0 cannot resolve the new Windows Qt repository layout.
+          aqtsource: ${{ runner.os == 'Windows' && 'git+https://github.com/miurahr/aqtinstall.git@8c3695d4a4e1ceabf6a74dc6c79681656dc6b74b' || '' }}
+      - name: Linux deployment dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y patchelf libxcb-cursor0 libxkbcommon-x11-0
+      - name: Configure macOS
+        if: runner.os == 'macOS'
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DBUILD_TESTING=ON
+      - name: Configure Linux
+        if: runner.os == 'Linux'
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+      - name: Configure Windows
+        if: runner.os == 'Windows'
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DBUILD_TESTING=ON
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+
+      - name: Qt license texts
+        uses: actions/checkout@v6
+        with:
+          repository: qt/qtbase
+          ref: v${{ env.QT_VERSION }}
+          path: qtbase-licenses
+          sparse-checkout: LICENSES
+          persist-credentials: false
+      - name: Prepare package
+        shell: bash
+        run: |
+          mkdir -p package
+          cp LICENSE package/
+          cp -R qtbase-licenses/LICENSES package/Qt-LICENSES
+          printf 'Dazhou is distributed under the MIT license.\nThe dynamically linked Qt %s runtime is distributed under its applicable open-source licenses (see Qt-LICENSES).\nCorresponding Qt Base source and third-party notices: https://github.com/qt/qtbase/tree/v%s\n' \
+            "$QT_VERSION" "$QT_VERSION" > package/THIRD-PARTY-NOTICES.txt
+
+      - name: Package macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          ditto build/Dazhou.app package/Dazhou.app
+          macdeployqt package/Dazhou.app -always-overwrite
+          codesign --force --deep --sign - package/Dazhou.app
+          codesign --verify --deep --strict package/Dazhou.app
+          test -f package/Dazhou.app/Contents/PlugIns/platforms/libqcocoa.dylib
+          test "$(lipo -archs package/Dazhou.app/Contents/MacOS/Dazhou)" = arm64
+          ditto -c -k --sequesterRsrc package "$PACKAGE_NAME"
+
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          cmake --install build --prefix "$PWD/package" --config Release
+          test -x package/bin/Dazhou
+          plugin=$(find package -path '*/platforms/libqxcb.so' -print -quit)
+          test -n "$plugin"
+          env -u LD_LIBRARY_PATH ldd package/bin/Dazhou | tee dependency-check.txt
+          env -u LD_LIBRARY_PATH ldd "$plugin" | tee -a dependency-check.txt
+          if grep -q 'not found' dependency-check.txt; then exit 1; fi
+          tar -czf "$PACKAGE_NAME" -C package .
+
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Copy-Item build/Release/Dazhou.exe package/
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "MSVC installation not found" }
+          $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
+          cmd /c "call `"$vcvars`" && windeployqt --release package\Dazhou.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($file in @('Dazhou.exe', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'platforms/qwindows.dll')) {
+            if (!(Test-Path "package/$file")) { throw "Missing $file" }
+          }
+          Compress-Archive -Path package/* -DestinationPath $env:PACKAGE_NAME
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-binary-${{ matrix.target }}
+          path: ${{ env.PACKAGE_NAME }}
+          if-no-files-found: error
+          compression-level: 0
+
+  publish:
+    if: github.event_name == 'push'
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          merge-multiple: true
+          path: release
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          tag="$GITHUB_REF_NAME"
+          packages=("Dazhou-$tag-macos-arm64.zip" "Dazhou-$tag-linux-x64.tar.gz" "Dazhou-$tag-windows-x64.zip")
+          sha256sum "${packages[@]}" > SHA256SUMS.txt
+          gh release create "$tag" "${packages[@]}" SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$tag" --notes-file release-notes.md
