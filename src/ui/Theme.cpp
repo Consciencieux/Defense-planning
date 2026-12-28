@@ -1,5 +1,4 @@
 #include "Theme.h"
-#include "Icons.h"
 
 namespace {
 class ComboDelegate : public QStyledItemDelegate {
@@ -49,19 +48,6 @@ ThemePalette darkPalette() {
             "#F2F2F2", "#A8A8A8", "#86B6FF", "#99C3FF", "#B7D3FF", "#253C60", "#131E30",
             "#54AEFF", "#FF5F65", "#FF8888", "#482E34", "#2C2C2C", "#2E2E2E"};
 }
-QString styleIcon(const QString &name, Ui::LineIcon icon, const QColor &color) {
-    static QTemporaryDir cache(QDir::tempPath() + "/Dazhou-theme-XXXXXX");
-    if (!cache.isValid()) return {};
-    const QString path = cache.filePath(name + ".png");
-    if (QFile::exists(path)) return path;
-    QPixmap image(64, 64);
-    image.fill(Qt::transparent);
-    QPainter painter(&image);
-    Ui::drawLineIcon(&painter, QRectF(0, 0, 64, 64), icon, color);
-    painter.end();
-    return image.save(path) ? QDir::fromNativeSeparators(path) : QString();
-}
-
 QPalette applicationPalette(const ThemePalette &c) {
     QPalette palette;
     palette.setColor(QPalette::Window, c.bgCanvas);
@@ -151,8 +137,8 @@ void UiTheme::apply(bool dark) {
     add("bgSelected", c.bgSelected);
 
     const QString suffix = dark ? "dark" : "light";
-    style.replace("{{chevronImage}}", styleIcon("chevron-" + suffix, Ui::LineIcon::Chevron, c.textMuted));
-    style.replace("{{checkImage}}", styleIcon("check-" + suffix, Ui::LineIcon::Check, c.accentButtonText));
+    style.replace("{{chevronImage}}", ":/resources/icons/chevron-" + suffix + ".svg");
+    style.replace("{{checkImage}}", ":/resources/icons/check-" + suffix + ".svg");
     QApplication::setPalette(applicationPalette(c));
     qApp->setStyleSheet(style);
     for (auto *widget : QApplication::allWidgets()) {

@@ -13,7 +13,8 @@ Result shortest(const Graph &g, int s, int t, bool risk) {
     Array<long long> d(g.adj.size(), INF);
     Array<Arc> prev(g.adj.size());
     MinHeap heap;
-    heap.push({d[s] = 0, s});
+    d[s] = 0;
+    heap.push({0, s});
     while (!heap.empty()) {
         auto [cost, u] = heap.pop();
         if (cost != d[u]) continue;
@@ -41,49 +42,58 @@ Result shortest(const Graph &g, int s, int t, bool risk) {
     return r;
 }
 
-// 回溯只访问简单路径。未访问区域的可达补给之和给出本分支的上界。
-Result supply(const Graph &g, int s, int t, stop_token stop) {
-    Result r;
-    Array<bool> used(g.adj.size());
+// 已经过的地域不能再走。用广度优先遍历估计剩余补给的上限，抵达终点后不再扩展。
+long long remainingSupply(const Graph &g, int start, int target, Array<bool> seen) {
+    Array<int> queue{start};
+    seen[start] = true;
+    long long total = 0;
+    for (int head = 0; head < queue.size(); ++head) {
+        int u = queue[head];
+        if (u == target) continue;
+        for (auto [v, edge] : g.adj[u]) {
+            if (seen[v]) continue;
+            seen[v] = true;
+            total += g.regions[v].supply;
+            queue.push_back(v);
+        }
+    }
+    return seen[target] ? total : -1;
+}
+
+struct SupplySearch {
+    const Graph &graph;
+    int target;
+    stop_token stop;
+    Array<bool> used;
     Array<int> path;
-    auto search = [&](auto &&self, int u, long long sum) -> void {
+    Result best;
+
+    void visit(int u, long long sum) {
         if (stop.stop_requested()) return;
-        sum += g.regions[u].supply;
-        if (u == t) {
-            if (r.vertex < 0 || sum > r.value) {
-                r.vertex = t;
-                r.value = sum;
-                r.edges = path;
-                r.steps.push_back({t, sum, path});
+        sum += graph.regions[u].supply;
+        if (u == target) {
+            if (best.vertex < 0 || sum > best.value) {
+                best.vertex = target;
+                best.value = sum;
+                best.edges = path;
+                best.steps.push_back({target, sum, path});
             }
             return;
         }
-        auto seen = used;
-        seen[u] = true;
-        Array<int> q{u};
-        long long upper = sum;
-        for (int k = 0; k < q.size(); ++k) {
-            if (q[k] == t) continue;
-            for (auto arc : g.adj[q[k]]) {
-                if (seen[arc.to]) continue;
-                seen[arc.to] = true;
-                upper += g.regions[arc.to].supply;
-                q.push_back(arc.to);
-            }
-        }
-        if (!seen[t] || (r.vertex >= 0 && upper <= r.value)) return;
+        long long remaining = remainingSupply(graph, u, target, used);
+        if (remaining < 0 || (best.vertex >= 0 && sum + remaining <= best.value)) return;
+
+        // 递归返回时恢复路径和访问标记，让其他分支可以经过同一地域。
         used[u] = true;
-        for (auto [v, i] : g.adj[u]) {
+        for (auto [v, edge] : graph.adj[u]) {
             if (used[v]) continue;
-            path.push_back(i);
-            self(self, v, sum);
+            path.push_back(edge);
+            visit(v, sum);
             path.pop_back();
         }
         used[u] = false;
-    };
-    search(search, s, 0);
-    return r;
-}
+    }
+};
 
 // Kruskal 用并查集判断新边是否成环。
 Result network(const Graph &g) {
@@ -109,7 +119,19 @@ Result network(const Graph &g) {
         r.value += e.length;
         r.steps.push_back({e.b, r.value, r.edges});
     }
-    if (r.edges.size() + 1 == g.adj.size()) r.vertex = 0;
+    if (r.edges.size() + 1 == g.adj.size()) {
+        r.vertex = 0;
+        return r;
+    }
+
+    // 复用并查集找出需要接入主路网的地域。分量等大时优先保留编号最小的地域所在组。
+    Array<int> sizes(parent.size());
+    for (int i = 0; i < parent.size(); ++i) ++sizes[root(i)];
+    int largest = root(0);
+    for (int i = 1; i < parent.size(); ++i)
+        if (sizes[root(i)] > sizes[largest]) largest = root(i);
+    for (int i = 0; i < parent.size(); ++i)
+        if (root(i) != largest) r.disconnected.push_back(i);
     return r;
 }
 
@@ -141,7 +163,7 @@ Result site(const Graph &g, const Array<int> &candidates) {
             total += d[u][v];
             for (int x = u; x != v;) {
                 int i = first[x][v];
-                if (find(edges.begin(), edges.end(), i) == edges.end()) edges.push_back(i);
+                if (!edges.contains(i)) edges.push_back(i);
                 auto e = g.roads[i];
                 x = e.a == x ? e.b : e.a;
             }
@@ -160,6 +182,10 @@ Result plan(const Graph &g, Mode mode, int s, int t, const Array<int> &candidate
     if (g.adj.empty()) return {};
     if (mode == Network) return network(g);
     if (mode == Site) return site(g, candidates);
-    if (mode == Supply) return supply(g, s, t, stop);
+    if (mode == Supply) {
+        SupplySearch search{g, t, stop, Array<bool>(g.adj.size()), {}, {}};
+        search.visit(s, 0);
+        return std::move(search.best);
+    }
     return shortest(g, s, t, mode == Risk);
 }

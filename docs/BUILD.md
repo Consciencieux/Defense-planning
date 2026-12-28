@@ -1,13 +1,13 @@
 # 构建指南
 
-项目使用 CMake 3.22 或更高版本、支持 C++20 的编译器和标准库，以及 Qt 6 的 Widgets、Network 模块。开发环境使用 Qt 6.12.1。以下命令均在项目根目录执行。
+项目使用 CMake 3.22 或更高版本、支持 C++20 的编译器和标准库，以及 Qt 6 的 Widgets、Network 和 Svg 模块。开发环境使用 Qt 6.12.1。以下命令均在项目根目录执行。
 
 ## macOS
 
 安装 Xcode 26 或更新版本的命令行工具后，使用 Homebrew 安装依赖并编译程序。
 
 ```sh
-brew install cmake qtbase
+brew install cmake qtbase qtsvg
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
@@ -35,7 +35,7 @@ ctest --test-dir build -C Release --output-on-failure
 & "./build/Release/Dazhou.exe"
 ```
 
-部署时复制整个 Release 目录，保留 Qt 动态库及 platforms 子目录。
+部署时复制整个 Release 目录，保留 Qt6Svg.dll、其他 Qt 动态库及 platforms、imageformats 和 iconengines 插件目录。
 
 ## Linux
 
@@ -62,6 +62,7 @@ cmake --install build --prefix "$PWD/build/release"
 | 现象 | 处理方法 |
 | --- | --- |
 | CMake 找不到 Qt6Config.cmake | 给配置命令追加 `-DCMAKE_PREFIX_PATH="Qt 安装目录"`，指定包含 `lib/cmake/Qt6` 的目录 |
+| CMake 找不到 Qt6SvgConfig.cmake | 安装与 Qt Base 版本一致的 Qt SVG 开发模块，Ubuntu 可安装 `qt6-svg-dev` |
 | 编译器找不到 stop_token 或 jthread | 检查 CMake 选中的编译器和标准库是否支持这两个 C++20 特性 |
 | CTest 找不到测试 | 配置时加上 `-DBUILD_TESTING=ON` 并重新构建。多配置工程还需指定与构建时一致的配置 |
 | Windows 缺少 Qt 动态库或平台插件 | 使用构建时同一套 Qt 的 windeployqt 重新部署 |
