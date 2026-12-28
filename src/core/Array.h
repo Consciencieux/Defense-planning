@@ -59,10 +59,11 @@ class Array {
         items[count] = std::move(value);
         ++count;
     }
-    void prepend(T value) {
+    void insertAt(int index, T value) {
+        if (index < 0 || index > count) throw std::out_of_range("Array");
         grow();
-        for (int i = count; i > 0; --i) items[i] = std::move(items[i - 1]);
-        items[0] = std::move(value);
+        for (int i = count; i > index; --i) items[i] = std::move(items[i - 1]);
+        items[index] = std::move(value);
         ++count;
     }
     void pop_back() {

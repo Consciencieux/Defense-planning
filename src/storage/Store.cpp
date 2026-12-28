@@ -80,7 +80,7 @@ QString Store::load() {
 // 写入临时文件成功后整体替换，地域下标和道路端点始终同步。
 QString Store::save(QString event) {
     if (!event.isEmpty())
-        logs.prepend({QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss"), account, event});
+        logs.insertAt(0, {QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss"), account, event});
     if (demo) return {};
     QJsonArray regions, roads, accounts, history;
     for (int i = 0; i < positions.size(); ++i) {
@@ -98,12 +98,96 @@ QString Store::save(QString event) {
     QDir().mkpath(QFileInfo(path()).absolutePath());
     QSaveFile f(path());
     auto bytes = doc.toJson();
-    if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) return f.errorString();
+    if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) {
+        if (!event.isEmpty()) logs.removeAt(0);
+        return f.errorString();
+    }
     return {};
 }
 
-QString Store::commit(Store data, const QString &event) {
-    const auto error = data.save(event);
-    if (error.isEmpty()) *this = std::move(data);
+QString Store::saveRegion(int row, Region region, QPointF location, const QString &event) {
+    Region old{};
+    if (row < 0) positions.push_back(location);
+    else old = graph.regions[row];
+    graph.setRegion(row, std::move(region));
+    QString error = save(event);
+    if (error.isEmpty()) return {};
+    if (row < 0) {
+        positions.pop_back();
+        graph.removeRegion(positions.size());
+    } else graph.setRegion(row, std::move(old));
+    return error;
+}
+
+QString Store::removeRegion(int row, const QString &event) {
+    Graph old = graph;
+    QPointF position = positions[row];
+    graph.removeRegion(row);
+    positions.removeAt(row);
+    QString error = save(event);
+    if (!error.isEmpty()) {
+        graph = std::move(old);
+        positions.insertAt(row, position);
+    }
+    return error;
+}
+
+QString Store::saveRoad(int row, Road road, const QString &event) {
+    Road old = row < 0 ? Road{} : graph.roads[row];
+    graph.setRoad(row, road);
+    QString error = save(event);
+    if (!error.isEmpty()) {
+        if (row < 0) graph.removeRoad(graph.roads.size() - 1);
+        else graph.setRoad(row, old);
+    }
+    return error;
+}
+
+QString Store::removeRoad(int row, const QString &event) {
+    Road old = graph.roads[row];
+    graph.removeRoad(row);
+    QString error = save(event);
+    if (!error.isEmpty()) graph.insertRoad(row, old);
+    return error;
+}
+
+QString Store::moveRegion(int row, QPointF location) {
+    std::swap(positions[row], location);
+    QString error = save("移动地域 " + name(row));
+    if (!error.isEmpty()) positions[row] = location;
+    return error;
+}
+
+QString Store::saveUser(int row, User user, const QString &event) {
+    if (row < 0) users.push_back(std::move(user));
+    else std::swap(users[row], user);
+    QString error = save(event);
+    if (!error.isEmpty()) {
+        if (row < 0) users.pop_back();
+        else users[row] = std::move(user);
+    }
+    return error;
+}
+
+QString Store::removeUser(int row, const QString &event) {
+    User old = users[row];
+    users.removeAt(row);
+    QString error = save(event);
+    if (!error.isEmpty()) users.insertAt(row, old);
+    return error;
+}
+
+QString Store::editLog(int row, QString text) {
+    logs[row].event.swap(text);
+    QString error = save({});
+    if (!error.isEmpty()) logs[row].event = text;
+    return error;
+}
+
+QString Store::removeLog(int row) {
+    LogEntry old = logs[row];
+    logs.removeAt(row);
+    QString error = save({});
+    if (!error.isEmpty()) logs.insertAt(row, old);
     return error;
 }

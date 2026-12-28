@@ -1,4 +1,4 @@
-#include "core/Graph.h"
+#include "algorithms/Plan.h"
 #include <iostream>
 
 int main() {
@@ -21,7 +21,15 @@ int main() {
     check(plan(g, Supply, 0, 3).value == 14, "supply");
     check(plan(g, Network, 0, 0).value == 4, "tree");
     auto center = plan(g, Site, 0, 0, {0, 2, 3});
-    check(center.value == 5 && center.edges.size() == 3, "site");
+    check(center.value == 5 && center.edges.size() == 3 && center.sites.size() == 3 && center.steps.empty(), "site comparison");
+    for (auto mode : {Distance, Risk, Supply, Network}) {
+        auto plain = plan(g, mode, 0, 3);
+        auto demo = plan(g, mode, 0, 3, {}, true);
+        check(plain.steps.empty() && !demo.steps.empty(), "optional playback");
+        check(plain.value == demo.value && plain.edges.size() == demo.edges.size(), "same result");
+        for (int i = 0; i < plain.edges.size(); ++i)
+            check(plain.edges[i] == demo.edges[i], "same road sequence");
+    }
     Graph copy = g;
     g.roads.clear();
     g.build();
@@ -37,11 +45,36 @@ int main() {
     outside = plan(g, Network, 0, 0).disconnected;
     check(outside.size() == 2 && outside.contains(2) && outside.contains(3), "component tie");
 
+    // 删除中间顶点后保留其他边的顺序，并调整端点和邻接表编号。
+    Graph edited{{{"A", 0}, {"B", 0}, {"C", 0}, {"D", 0}, {"E", 0}},
+                 {{0, 2, 1, 0}, {0, 1, 2, 0}, {2, 4, 3, 0}, {1, 3, 4, 0}, {4, 0, 5, 0}}, {}};
+    edited.build();
+    edited.removeRegion(1);
+    check(edited.regions.size() == 4 && edited.regions[1].name == "C", "vertex renumbering");
+    check(edited.roads.size() == 3 && edited.findRoad(0, 1) == 0 &&
+          edited.findRoad(1, 3) == 1 && edited.findRoad(3, 0) == 2, "edge renumbering");
+    for (int v = 0; v < edited.adj.size(); ++v) {
+        for (auto arc : edited.adj[v]) {
+            check(arc.edge >= 0 && arc.edge < edited.roads.size(), "valid edge index");
+            const auto &edge = edited.roads[arc.edge];
+            check((edge.a == v && edge.b == arc.to) || (edge.b == v && edge.a == arc.to),
+                  "adjacency follows edge endpoints");
+        }
+    }
+    check(edited.adj[0].size() == 2 && edited.adj[1].size() == 2 &&
+          edited.adj[2].empty() && edited.adj[3].size() == 2, "adjacency degrees");
+    const Road removed = edited.roads[1];
+    edited.removeRoad(1);
+    check(edited.findRoad(3, 0) == 1 && edited.adj[1].size() == 1, "edge removal");
+    edited.insertRoad(1, removed);
+    check(edited.findRoad(1, 3) == 1 && edited.findRoad(3, 0) == 2 &&
+          edited.adj[1].size() == 2, "edge restoration");
+
     Graph fan;
     for (int i = 0; i <= 32; ++i) fan.regions.push_back({"", 1});
     for (int i = 32; i > 0; --i) fan.roads.push_back({0, i, 1, 0});
     fan.build();
-    auto route = plan(fan, Distance, 0, 32);
+    auto route = plan(fan, Distance, 0, 32, {}, true);
     auto tree = plan(fan, Network, 0, 0);
     check(route.steps.size() == 33 && tree.edges.size() == 32, "heap growth");
     for (int i = 0; i < 32; ++i) {

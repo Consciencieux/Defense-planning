@@ -24,7 +24,17 @@ struct Store {
     QString roadName(const Road &road) const { return name(road.a) + " 至 " + name(road.b); }
     QString load();
     QString save(QString event);
-    QString commit(Store data, const QString &event);
+    QString saveRegion(int row, Region region, QPointF location, const QString &event);
+    QString removeRegion(int row, const QString &event);
+
+    QString saveRoad(int row, Road road, const QString &event);
+    QString removeRoad(int row, const QString &event);
+    QString moveRegion(int row, QPointF location);
+    QString saveUser(int row, User user, const QString &event);
+    QString removeUser(int row, const QString &event);
+    QString editLog(int row, QString text);
+    QString removeLog(int row);
+
     bool login(QString id, QString password);
     static void setPassword(User &, QString);
 };

@@ -4,7 +4,7 @@
 struct ThemePalette {
     QColor bgCanvas, bgPanel, bgTrack, bgInput;
     QColor borderSubtle, borderStrong, borderFocus, textPrimary, textMuted;
-    QColor accent, accentHover, accentPressed, accentSoft, accentButtonText;
+    QColor accent, accentHover, accentPressed, accentButtonText;
     QColor startMarker, endMarker, danger, dangerSoft;
     QColor bgHover, bgSelected;
 };

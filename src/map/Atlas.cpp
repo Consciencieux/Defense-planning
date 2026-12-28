@@ -48,12 +48,9 @@ void Atlas::locate(int node) {
 }
 
 void Atlas::fit() {
-    travel.stop();
-    const QRect usable = viewport()->rect().marginsRemoved(overlayMargins);
-    const auto layout = layoutBounds();
-    minimumScale = std::clamp(std::min(usable.width() / layout.width(), usable.height() / layout.height()), .2, maximumScale);
-    setTransform(QTransform::fromScale(minimumScale, minimumScale));
-    centerOn(layout.center() - QPointF(usable.center() - viewport()->rect().center()) / minimumScale);
+    minimumScale = .2;
+    frameArea(layoutBounds());
+    minimumScale = transform().m11();
     setDragMode(NoDrag);
     if (viewChanged) viewChanged();
 }
@@ -81,15 +78,9 @@ void Atlas::zoom(double factor) {
     travel.stop();
     if (minimumScale <= 0) fit();
     const qreal current = transform().m11();
-    if (factor < 1) {
-        if (current * factor <= minimumScale + 1e-6)
-            fit();
-        else
-            scale(factor, factor);
-    } else if (factor > 1 && current < maximumScale - 1e-6) {
-        const qreal next = qMin(maximumScale, current * factor);
-        scale(next / current, next / current);
-    }
+    const qreal next = std::clamp(current * factor, minimumScale, maximumScale);
+    if (next <= minimumScale + 1e-6) return fit();
+    scale(next / current, next / current);
     setDragMode(atMinimumZoom() ? NoDrag : ScrollHandDrag);
     if (viewChanged) viewChanged();
 }
@@ -100,16 +91,28 @@ bool Atlas::atMaximumZoom() const { return minimumScale > 0 && transform().m11()
 
 void Atlas::locateRoad(int index, bool highlight) {
     if (index < 0 || index >= int(db.graph.roads.size())) return;
-    travel.stop();
     selectedRoad = highlight ? index : -1;
-    auto bounds = roadPath(index).boundingRect().adjusted(-80, -80, 80, 80);
+    frameArea(roadPath(index).boundingRect().adjusted(-80, -80, 80, 80));
+    setDragMode(atMinimumZoom() ? NoDrag : ScrollHandDrag);
+    if (viewChanged) viewChanged();
+    viewport()->update();
+}
+
+void Atlas::frameArea(const QRectF &bounds) {
+    travel.stop();
     auto area = viewport()->rect().marginsRemoved(overlayMargins);
     auto scale = std::clamp(std::min(area.width()/bounds.width(), area.height()/bounds.height()),
                             minimumScale, maximumScale);
     setTransform(QTransform::fromScale(scale, scale));
     centerOn(bounds.center() - QPointF(area.center() - viewport()->rect().center()) / scale);
-    setDragMode(atMinimumZoom() ? NoDrag : ScrollHandDrag);
-    if (viewChanged) viewChanged();
+}
+
+void Atlas::showPlan(const Array<int> &edges, int focus, Array<int> sites) {
+    active = edges;
+    winners = std::move(sites);
+    if (winners.size() > 1) active.clear();
+    focusNode = focus;
+    preview = selectedRoad = -1;
     viewport()->update();
 }
 
@@ -171,11 +174,10 @@ int Atlas::roadAt(QPointF point) const {
 void Atlas::contextMenuEvent(QContextMenuEvent *event) {
     if (!context) return;
     auto point = mapToScene(event->pos());
-    int node = hit(point);
-    markedNode = node;
-    markedRoad = node < 0 ? roadAt(point) : -1;
+    markedNode = hit(point);
+    markedRoad = markedNode < 0 ? roadAt(point) : -1;
     viewport()->update();
-    context(node, markedRoad, point, event->globalPos());
+    context(markedNode, markedRoad, point, event->globalPos());
     markedRoad = -1;
     markedNode = -1;
     viewport()->update();

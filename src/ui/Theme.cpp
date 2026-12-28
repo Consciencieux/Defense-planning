@@ -40,12 +40,12 @@ void styleComboView(QComboBox *combo) {
 
 ThemePalette lightPalette() {
     return {"#EFEFEF", "#FFFFFF", "#F2F2F2", "#FFFFFF", "#E3E3E3", "#D0D0D0", "#4B83F1",
-            "#202020", "#5C5C5C", "#1661D5", "#0C53BA", "#0746A5", "#E5EFFF", "#FFFFFF",
+            "#202020", "#5C5C5C", "#1661D5", "#0C53BA", "#0746A5", "#FFFFFF",
             "#0575FF", "#E73E43", "#B9382C", "#FCECE9", "#F4F4F4", "#E6E6E6"};
 }
 ThemePalette darkPalette() {
     return {"#1C1C1C", "#161616", "#242424", "#282828", "#303030", "#3E3E3E", "#85AEFF",
-            "#F2F2F2", "#A8A8A8", "#86B6FF", "#99C3FF", "#B7D3FF", "#253C60", "#131E30",
+            "#F2F2F2", "#A8A8A8", "#86B6FF", "#99C3FF", "#B7D3FF", "#131E30",
             "#54AEFF", "#FF5F65", "#FF8888", "#482E34", "#2C2C2C", "#2E2E2E"};
 }
 QPalette applicationPalette(const ThemePalette &c) {
@@ -127,10 +127,7 @@ void UiTheme::apply(bool dark) {
     add("accent", c.accent);
     add("accentHover", c.accentHover);
     add("accentPressed", c.accentPressed);
-    add("accentSoft", c.accentSoft);
     add("accentButtonText", c.accentButtonText);
-    add("startMarker", c.startMarker);
-    add("endMarker", c.endMarker);
     add("danger", c.danger);
     add("dangerSoft", c.dangerSoft);
     add("bgHover", c.bgHover);
@@ -141,13 +138,5 @@ void UiTheme::apply(bool dark) {
     style.replace("{{checkImage}}", ":/resources/icons/check-" + suffix + ".svg");
     QApplication::setPalette(applicationPalette(c));
     qApp->setStyleSheet(style);
-    for (auto *widget : QApplication::allWidgets()) {
-        if (auto *combo = qobject_cast<QComboBox *>(widget)) styleComboView(combo);
-    }
-    for (auto *widget : QApplication::topLevelWidgets()) {
-        widget->style()->unpolish(widget);
-        widget->style()->polish(widget);
-        widget->update();
-    }
     emit changed();
 }

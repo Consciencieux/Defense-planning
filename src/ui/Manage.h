@@ -2,10 +2,7 @@
 #include "storage/Store.h"
 #include <QtWidgets>
 
-enum Kind { Regions, Roads, Users, Logs };
-
-bool editRecord(QWidget *, Store &, Kind, int, QPointF location = {}, int first = -1, int second = -1);
-bool removeMapRecord(QWidget *, Store &, Kind, int);
+enum Kind { Users, Logs };
 
 class ManagementPage : public QWidget {
     Q_OBJECT
@@ -17,12 +14,12 @@ class ManagementPage : public QWidget {
     QComboBox *accountFilter = nullptr;
     QTableWidget *table;
     QStackedWidget *content;
+    bool editUser(int row);
+    bool editLog(int row);
 
-    int recordIndex(int row) const;
+    void refreshTable(int selected);
     int selectedRecord() const;
     void updateActions();
-    int rowForRecord(int record) const;
-    void selectRecord(int record);
     void removeCurrent();
 
   signals:

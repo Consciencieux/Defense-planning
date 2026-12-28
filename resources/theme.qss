@@ -234,4 +234,3 @@ QPlainTextEdit { background: {{bgInput}}; border: 1px solid {{borderSubtle}}; bo
 QPlainTextEdit:focus { border-color: {{borderFocus}}; }
 QFrame#routeSelector { background: {{bgTrack}}; border-radius: 9px; }
 QPushButton#route { border-radius: 6px; }
-QPushButton#route:checked { background: {{bgInput}}; color: {{textPrimary}}; }
