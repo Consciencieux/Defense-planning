@@ -120,7 +120,7 @@ void Atlas::wheelEvent(QWheelEvent *event) {
 
 int Atlas::hit(QPointF point) const {
     for (int i = positions().size() - 1; i >= 0; --i)
-        if (QLineF(point, positions()[i]).length() * transform().m11() < 15 || labels.value(i).contains(point))
+        if (QLineF(point, positions()[i]).length() * transform().m11() < 15 || (i < labels.size() && labels[i].contains(point)))
             return i;
     return -1;
 }
@@ -148,9 +148,14 @@ int Atlas::roadAt(QPointF point) const {
     int best = -1;
     double distance = 9 / transform().m11();
     for (int i = 0; i < int(db.graph.roads.size()); ++i) {
-        auto points = roadPath(i).toSubpathPolygons().value(0);
-        for (int j = 1; j < points.size(); ++j) {
-            const auto a = points[j - 1], v = points[j] - a;
+        const auto path = roadPath(i);
+        if (!path.controlPointRect().adjusted(-distance, -distance, distance, distance).contains(point)) continue;
+        QPointF previous = path.pointAtPercent(0);
+        constexpr int segments = 64;
+        for (int j = 1; j <= segments; ++j) {
+            const auto a = previous;
+            previous = path.pointAtPercent(double(j) / segments);
+            const auto v = previous - a;
             double t =
                 std::clamp(QPointF::dotProduct(point - a, v) / qMax(1e-8, QPointF::dotProduct(v, v)), 0., 1.);
             double d = QLineF(point, a + t * v).length();
@@ -239,17 +244,17 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
     auto stroke = [&](const QPainterPath &path, QColor color, qreal width) {
         p.strokePath(path, QPen(color, width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     };
-    QList<QPainterPath> lines;
-    QSet<int> stops;
+    Array<QPainterPath> lines;
+    Array<bool> stops(positions().size());
     for (int i = 0; i < int(db.graph.roads.size()); ++i) {
-        lines << world.map(roadPath(i));
-        stroke(lines.last(), edge, 5);
+        lines.push_back(world.map(roadPath(i)));
+        stroke(lines.back(), edge, 5);
     }
     for (const auto &line : lines)
         stroke(line, road, 3.3);
     for (int index : active) {
         const auto &r = db.graph.roads[index];
-        stops << r.a << r.b;
+        stops[r.a] = stops[r.b] = true;
         stroke(lines[index], dark ? "#164b91" : "#0057da", 8);
     }
     for (int index : active)
@@ -276,16 +281,15 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
         p.setPen(QPen(color, 0));
         p.drawText(baseline, title);
     };
-    labels.clear();
-    labels.resize(positions().size());
-    QList<QRectF> occupied;
+    labels = Array<QRectF>(positions().size());
+    Array<QRectF> occupied;
     for (int i = 0; i < positions().size(); ++i)
-        occupied << QRectF(xy(i) - QPointF(10, 10), QSizeF(20, 20));
+        occupied.push_back(QRectF(xy(i) - QPointF(10, 10), QSizeF(20, 20)));
     for (int i = 0; i < positions().size(); ++i) {
         const auto at = xy(i);
         const bool winner = winners.contains(i);
         const bool pin = (winner || endNode == i) && i != source && i != markedNode;
-        const bool selected = stops.contains(i) || chosen.contains(i) || i == startNode || pin;
+        const bool selected = stops[i] || chosen.contains(i) || i == startNode || pin;
         const bool emphasis = disconnected.contains(i) || i == source || i == markedNode || i == focusNode || i == hover || i == preview;
         QColor color = winner ? QColor("#d76b08") : pin ? c.endMarker : primary;
         if (i == source || i == markedNode) color = QColor("#a348d0");
@@ -354,7 +358,7 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
             }
             if (cost == 0) break;
         }
-        occupied << best;
+        occupied.push_back(best);
         labels[i] =
             world.inverted().mapRect(best.united(QRectF(at - QPointF(9, pin ? 34 : 9), at + QPointF(9, 9))));
         text(best.center() - QPointF(0, showSupply ? 9 : 0), title, font,
@@ -376,7 +380,7 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
             box.moveCenter(center);
             if (std::any_of(occupied.begin(), occupied.end(), [&](auto rect) { return rect.intersects(box); }))
                 continue;
-            occupied << box;
+            occupied.push_back(box);
             p.setBrush(halo);
             p.setPen(Qt::NoPen);
             p.drawRoundedRect(box, 5, 5);
