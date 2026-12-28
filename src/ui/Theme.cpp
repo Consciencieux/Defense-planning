@@ -92,8 +92,18 @@ UiTheme::UiTheme() {
 }
 
 bool UiTheme::eventFilter(QObject *watched, QEvent *event) {
-    if (event->type() == QEvent::Polish)
+    if (event->type() == QEvent::Polish) {
         if (auto *combo = qobject_cast<QComboBox *>(watched)) styleComboView(combo);
+        auto *widget = qobject_cast<QWidget *>(watched);
+        if (widget && (widget->windowType() == Qt::Popup || widget->windowType() == Qt::ToolTip)) {
+            widget->setWindowFlags(widget->windowFlags() | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
+            widget->setAttribute(Qt::WA_TranslucentBackground);
+            if (qobject_cast<QAbstractItemView *>(widget)) {
+                widget->setAttribute(Qt::WA_NoSystemBackground, false);
+                widget->setAttribute(Qt::WA_StyledBackground);
+            }
+        }
+    }
     return QObject::eventFilter(watched, event);
 }
 

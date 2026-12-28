@@ -89,10 +89,11 @@ QLineEdit:disabled, QSpinBox:disabled, QComboBox:disabled {
     background: {{bgTrack}};
     border-color: {{borderSubtle}};
 }
-QComboBox { padding-right: 28px; outline: none; }
+QComboBox { padding-right: 28px; outline: none; combobox-popup: 0; }
 QComboBox::drop-down { border: none; width: 26px; background: transparent; }
 QComboBox::down-arrow { image: url({{chevronImage}}); width: 14px; height: 14px; }
-QComboBox QAbstractItemView {
+QComboBox > QFrame { background: transparent; border: none; }
+QComboBox QAbstractItemView, QAbstractItemView#mapSearchResults {
     color: {{textPrimary}};
     background: {{bgPanel}};
     border: 1px solid {{borderSubtle}};
@@ -140,15 +141,6 @@ QPushButton#mapDisplay {
     padding: 3px 26px 3px 8px;
 }
 QPushButton#mapDisplay:hover { background: {{bgHover}}; border: none; }
-QAbstractItemView#mapSearchResults {
-    color: {{textPrimary}};
-    background: {{bgPanel}};
-    border: 1px solid {{borderSubtle}};
-    selection-background-color: {{bgSelected}};
-    selection-color: {{textPrimary}};
-    padding: 4px;
-    outline: none;
-}
 QAbstractItemView#mapSearchResults::item { min-height: 28px; padding: 3px 8px; }
 QWidget#managementPage, QStackedWidget#managementCard, QFrame#emptyState {
     background: {{bgPanel}};
