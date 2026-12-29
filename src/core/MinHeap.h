@@ -20,6 +20,7 @@ public:
     void push(Entry value) {
         int i = entries.size();
         entries.push_back(value);
+        // 新元素沿父节点上移，直到父节点不大于它。
         while (i > 0) {
             int parent = (i - 1) / 2;
             if (!less(value, entries[parent])) break;
@@ -34,6 +35,7 @@ public:
         entries.pop_back();
         if (empty()) return first;
         int i = 0;
+        // 用末项填补堆顶，沿较小子节点下移。
         while (i < entries.size() / 2) {
             int child = 2 * i + 1;
             if (child + 1 < entries.size() && less(entries[child + 1], entries[child])) ++child;

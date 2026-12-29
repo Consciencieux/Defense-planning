@@ -122,6 +122,7 @@ QString Store::saveRegion(int row, Region region, QPointF location, const QStrin
 }
 
 QString Store::removeRegion(int row, const QString &event) {
+    // 删除地域会同时修改道路编号和坐标，保存失败时一起恢复。
     Graph old = graph;
     QPointF position = positions[row];
     graph.removeRegion(row);
