@@ -32,6 +32,7 @@ Atlas::Atlas(Store &store, QWidget *parent) : QGraphicsView(parent), db(store) {
 
 void Atlas::locate(int node) {
     if (node < 0 || node >= positions().size()) return;
+    locatedRoad = -1;
     travel.stop();
     auto center = viewport()->rect().marginsRemoved(overlayMargins).center();
     auto start = mapToScene(center);
@@ -47,6 +48,7 @@ void Atlas::locate(int node) {
 }
 
 void Atlas::fit() {
+    locatedRoad = -1;
     minimumScale = .2;
     frameArea(layoutBounds());
     minimumScale = transform().m11();
@@ -88,9 +90,9 @@ bool Atlas::atMinimumZoom() const { return minimumScale > 0 && transform().m11()
 
 bool Atlas::atMaximumZoom() const { return minimumScale > 0 && transform().m11() >= maximumScale - 1e-6; }
 
-void Atlas::locateRoad(int index, bool highlight) {
+void Atlas::locateRoad(int index) {
     if (index < 0 || index >= int(db.graph.roads.size())) return;
-    selectedRoad = highlight ? index : -1;
+    locatedRoad = index;
     frameArea(roadPath(index).boundingRect().adjusted(-80, -80, 80, 80));
     setDragMode(atMinimumZoom() ? NoDrag : ScrollHandDrag);
     emit viewChanged();
@@ -111,8 +113,7 @@ void Atlas::showPlan(const Array<int> &edges, int focus, Array<int> sites) {
     winners = std::move(sites);
     if (winners.size() > 1) active.clear();
     focusNode = focus;
-    preview = selectedRoad = -1;
-    viewport()->update();
+    clearPreview();
 }
 
 void Atlas::wheelEvent(QWheelEvent *event) {
@@ -200,11 +201,10 @@ void Atlas::mouseMoveEvent(QMouseEvent *event) {
     QGraphicsView::mouseMoveEvent(event);
     if (placing || source >= 0) viewport()->update();
     if (!event->buttons()) {
-        bool clickable = !tip.isEmpty();
-        viewport()->setCursor(placing || source >= 0 ? Qt::CrossCursor
-                              : clickable            ? Qt::PointingHandCursor
-                              : atMinimumZoom()      ? Qt::ArrowCursor
-                                                     : Qt::OpenHandCursor);
+        viewport()->setCursor(placing || source >= 0  ? Qt::CrossCursor
+                              : node >= 0             ? Qt::PointingHandCursor
+                              : atMinimumZoom()       ? Qt::ArrowCursor
+                                                      : Qt::OpenHandCursor);
     }
     if (hover != node) {
         hover = node;
@@ -221,14 +221,16 @@ void Atlas::mouseReleaseEvent(QMouseEvent *event) {
     QGraphicsView::mouseReleaseEvent(event);
     if (event->button() != Qt::LeftButton ||
         (event->pos() - press).manhattanLength() >= QApplication::startDragDistance()) return;
+    if (locatedRoad >= 0) {
+        locatedRoad = -1;
+        viewport()->update();
+    }
     auto point = mapToScene(event->pos());
     int node = hit(point);
     if (placing)
         emit place(point);
     else if (node >= 0)
         emit select(node);
-    else if (int edge = roadAt(point); edge >= 0 && source < 0)
-        emit selectRoad(edge);
 }
 
 void Atlas::setSelection(int start, int end, const Array<int> &regions) {
@@ -249,7 +251,7 @@ void Atlas::setLayer(int value) {
 }
 
 void Atlas::clearPreview() {
-    preview = selectedRoad = -1;
+    preview = locatedRoad = -1;
     viewport()->update();
 }
 

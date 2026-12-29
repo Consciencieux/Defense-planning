@@ -77,9 +77,6 @@ PlanningPage::PlanningPage(Store &store, QWidget *parent)
     connect(map, &PlanningMap::searchSelected, this, &PlanningPage::locateSearchResult);
     connect(map, &PlanningMap::cancelRequested, this, &PlanningPage::cancelConnection);
     connect(atlas, &Atlas::select, this, &PlanningPage::selectRegion);
-    connect(atlas, &Atlas::selectRoad, this, [this](int edge) {
-        if (!panel->playbackOpen()) atlas->locateRoad(edge, task() != PlanningTask::Routes);
-    });
     bindEditing();
     resetMap();
 }
@@ -92,7 +89,7 @@ void PlanningPage::locateSearchResult(int index, bool road) {
     atlas->clearPreview();
     if (road) {
         if (index < 0 || index >= db.graph.roads.size()) return;
-        atlas->locateRoad(index, task() != PlanningTask::Routes && !atlas->hasPlan());
+        atlas->locateRoad(index);
     } else {
         atlas->locate(index);
         if (!atlas->hasPlan() && !atlas->hasSelection())

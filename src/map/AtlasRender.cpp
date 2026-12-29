@@ -50,15 +50,20 @@ struct Atlas::RenderFrame {
         }
         for (const auto &line : lines)
             stroke(line, road, 3.3);
+        constexpr qreal routeBorderWidth = 8;
+        for (int index : {atlas.locatedRoad, atlas.markedRoad}) {
+            if (index < 0 || index >= int(lines.size())) continue;
+            const bool onRoute = atlas.active.contains(index);
+            stroke(lines[index], halo, onRoute ? routeBorderWidth + 4 : 8);
+            stroke(lines[index], c.accent, onRoute ? routeBorderWidth + 2 : 4.5);
+        }
         for (int index : atlas.active) {
             const auto &r = atlas.db.graph.roads[index];
             stops[r.a] = stops[r.b] = true;
-            stroke(lines[index], dark ? "#164b91" : "#0057da", 8);
+            stroke(lines[index], dark ? "#164b91" : "#0057da", routeBorderWidth);
         }
         for (int index : atlas.active)
             stroke(lines[index], primary, 5.5);
-        if (atlas.selectedRoad >= 0 && atlas.selectedRoad < lines.size()) stroke(lines[atlas.selectedRoad], c.endMarker, 7);
-        if (atlas.markedRoad >= 0 && atlas.markedRoad < lines.size()) stroke(lines[atlas.markedRoad], c.endMarker, 7);
         if ((atlas.placing || atlas.source >= 0) && atlas.viewport()->underMouse()) {
             QPoint cursor = atlas.viewport()->mapFromGlobal(QCursor::pos());
             p.setPen(QPen(primary, 2, Qt::DashLine));

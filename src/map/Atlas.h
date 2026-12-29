@@ -20,7 +20,7 @@ class Atlas : public QGraphicsView {
     int focusNode = -1;
     Array<int> chosen, disconnected;
     int startNode = -1, endNode = -1;
-    int selectedRoad = -1, preview = -1;
+    int locatedRoad = -1, preview = -1;
     int layer = 0, source = -1;
     bool placing = false;
     QPainterPath roadPath(int) const;
@@ -40,7 +40,7 @@ public:
     void showPlan(const Array<int> &edges, int focus = -1, Array<int> sites = {});
     bool hasPlan() const { return !active.empty() || !winners.empty() || focusNode >= 0; }
     bool hasSelection() const { return startNode >= 0 || endNode >= 0 || !chosen.empty(); }
-    bool hasPreview() const { return selectedRoad >= 0 || preview >= 0; }
+    bool hasPreview() const { return preview >= 0 || locatedRoad >= 0; }
     void clearPreview();
     void previewRegion(int);
     void setSelection(int start, int end, const Array<int> &regions);
@@ -51,7 +51,7 @@ public:
     void beginConnection(int);
     void beginPlacement();
     void cancelEdit();
-    void locateRoad(int, bool highlight = true);
+    void locateRoad(int);
     explicit Atlas(Store &, QWidget *parent = nullptr);
     void fit();
     void locate(int);
@@ -62,7 +62,6 @@ public:
 
 signals:
     void place(QPointF point);
-    void selectRoad(int edge);
     void select(int node);
     void viewChanged();
     void context(int node, int road, QPointF point, QPoint global);
