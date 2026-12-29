@@ -83,6 +83,7 @@
 
 业务函数集中在 \code{Records} 中，界面可通过 \code{graph()}、\code{users()}、\code{logs()} 获得只读引用。内部的 \code{userError()} 和 \code{regionError()} 为编辑与存档读取共用的校验函数。账号支持查询、增删改，日志由系统记录，管理员只能查询、编辑或删除。表 \ref{tab:business-api} 列出主要业务接口，演示入口、地图位置调整及查询输入检查另由辅助函数处理。函数返回错误信息或编辑结果，由界面统一处理。 \code{pathMetrics()} 根据路径顶点序列汇总里程、危险值和补给，返回 \code{PathMetrics}。\code{recordRoute()}、\code{recordNetwork()} 和 \code{recordSites()} 接收相应页面的计算结果，生成操作日志并保存，返回错误信息。
 
+\Needspace{0.55\textheight}
 \begin{longtable}{@{}P{8.4cm}p{\dimexpr\linewidth-8.4cm-2\tabcolsep\relax}@{}}
 \caption{Records 的主要业务接口}\label{tab:business-api}\\
 \toprule 函数声明 & 功能\\\midrule\endfirsthead
