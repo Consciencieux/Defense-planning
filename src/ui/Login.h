@@ -11,7 +11,7 @@ class LoginDialog : public QDialog {
     void enter(Store &);
     QCheckBox *reveal;
 
-  public:
+public:
     LoginDialog(Store &store, Store &demo, QWidget *parent = nullptr);
     Store *activeStore() const { return active; }
     void reset();

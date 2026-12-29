@@ -9,7 +9,7 @@ class Editor : public QDialog {
     QLabel *error = Ui::label("", "error");
     QMetaObject::Connection clearError;
 
-  public:
+public:
     Editor(QWidget *parent, const QString &title, const QString &subtitle = {});
     QFormLayout *form = new QFormLayout;
     QPushButton *save = Ui::button("保存", "primary");

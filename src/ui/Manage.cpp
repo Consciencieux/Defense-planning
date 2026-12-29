@@ -1,6 +1,6 @@
 #include "Manage.h"
-#include "Workspace.h"
 #include "Editor.h"
+#include "Workspace.h"
 
 namespace {
 const QString nouns[]{"研究员", "日志"};
@@ -79,8 +79,9 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
 
     content = new QStackedWidget;
     content->setObjectName("managementCard");
-    Array<QString> columns =
-        kind == Users ? Array<QString>{"账号", "姓名", "性别", "年龄", "籍贯"} : Array<QString>{"时间", "账号", "操作"};
+    const QString userColumns[]{"账号", "姓名", "性别", "年龄", "籍贯"};
+    const QString logColumns[]{"时间", "账号", "操作"};
+    const Array<QString> columns = kind == Users ? Array(userColumns) : Array(logColumns);
     table = new QTableWidget(0, columns.size());
     for (int i = 0; i < columns.size(); ++i) table->setHorizontalHeaderItem(i, new QTableWidgetItem(columns[i]));
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -169,10 +170,10 @@ void ManagementPage::refreshTable(int selected) {
     const QString search = searchField->text().trimmed();
     auto matches = [&](const QString &text) { return text.contains(search, Qt::CaseInsensitive); };
     bool hasRecords = false;
-    auto insert = [&](int record, const Array<QString> &values) {
+    auto insert = [&](int record, const QString *values) {
         int row = table->rowCount();
         table->insertRow(row);
-        for (int column = 0; column < values.size(); ++column) {
+        for (int column = 0; column < table->columnCount(); ++column) {
             auto *cell = new QTableWidgetItem(values[column]);
             cell->setToolTip(values[column]);
             if (column == 0) cell->setData(Qt::UserRole, record);
@@ -185,8 +186,9 @@ void ManagementPage::refreshTable(int selected) {
             const auto &u = db.users[i];
             if (u.admin) continue;
             hasRecords = true;
-            if (matches(u.id) || matches(u.name) || matches(u.home))
-                insert(i, {u.id, u.name, u.gender, QString::number(u.age), u.home});
+            if (!matches(u.id) && !matches(u.name) && !matches(u.home)) continue;
+            const QString fields[]{u.id, u.name, u.gender, QString::number(u.age), u.home};
+            insert(i, fields);
         }
     } else {
         QSignalBlocker filterBlock(accountFilter);
@@ -200,8 +202,9 @@ void ManagementPage::refreshTable(int selected) {
         for (int i = 0; i < db.logs.size(); ++i) {
             const auto &log = db.logs[i];
             if (accountFilter->currentIndex() > 0 && log.account != accountFilter->currentText()) continue;
-            if (matches(log.time) || matches(log.account) || matches(log.event))
-                insert(i, {log.time, log.account, log.event});
+            if (!matches(log.time) && !matches(log.account) && !matches(log.event)) continue;
+            const QString fields[]{log.time, log.account, log.event};
+            insert(i, fields);
         }
     }
     emptyTitle->setText((hasRecords ? "没有匹配的" : "暂无") + nouns[kind]);
@@ -255,7 +258,8 @@ bool ManagementPage::editUser(int row) {
         if (confirm) confirm->setEchoMode(mode);
     });
     auto *name = dialog.field("姓名", user.name);
-    Array<QString> options{"男", "女", "未填写"};
+    const QString genders[]{"男", "女", "未填写"};
+    const Array<QString> options(genders);
     auto *gender = dialog.combo("性别", options, create ? 2 : options.indexOf(user.gender));
     auto *age = dialog.number("年龄", user.age, 1, 150);
     auto *home = dialog.field("籍贯", user.home);

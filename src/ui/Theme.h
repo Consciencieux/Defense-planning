@@ -17,7 +17,7 @@ class UiTheme : public QObject {
     void apply(bool);
     bool eventFilter(QObject *, QEvent *) override;
 
-  public:
+public:
     static UiTheme &instance();
     const ThemePalette &palette() const { return colors; }
     bool dark() const { return darkMode; }
@@ -25,6 +25,6 @@ class UiTheme : public QObject {
     void setDark(bool);
     void toggle() { setDark(!darkMode); }
 
-  signals:
+signals:
     void changed();
 };

@@ -2,7 +2,11 @@
 #include "core/Graph.h"
 #include <stop_token>
 
-enum Mode { Distance, Risk, Supply, Network, Site };
+enum Mode { Distance,
+            Risk,
+            Supply,
+            Network,
+            Site };
 struct Step {
     int vertex;
     long long value;

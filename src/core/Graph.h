@@ -1,17 +1,19 @@
 #pragma once
-#include <algorithm>
-#include <utility>
-#include <string>
 #include "Array.h"
 
 struct Region {
-    std::string name;
-    int supply;
+    Array<char> name;
+    int supply = 0;
+
+    Region() = default;
+    Region(const char *text, int amount, int bytes) : name(bytes), supply(amount) {
+        for (int i = 0; i < bytes; ++i) name[i] = text[i];
+    }
+    template <int N>
+    Region(const char (&text)[N], int amount) : Region(text, amount, N - 1) {}
 };
 struct Road {
     int a, b, length, risk;
-
-    std::pair<int, int> endpoints() const { return std::minmax(a, b); }
 };
 struct Arc {
     int to, edge;

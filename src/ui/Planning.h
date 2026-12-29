@@ -1,6 +1,6 @@
 #pragma once
-#include "map/Atlas.h"
 #include "algorithms/Plan.h"
+#include "map/Atlas.h"
 #include <QtWidgets>
 #include <thread>
 
@@ -49,7 +49,8 @@ class PlanningPage : public QWidget {
     void compareSite(int);
 
     int task() const { return taskGroup->checkedId(); }
-    Mode currentMode() const { return task() == 1 ? Network : task() == 2 ? Site : routeMode; }
+    Mode currentMode() const { return task() == 1 ? Network : task() == 2 ? Site
+                                                                          : routeMode; }
     bool connecting() const { return atlas->source >= 0 || atlas->placing; }
     void cancelConnection();
     void routeInputsChanged();
@@ -72,7 +73,7 @@ class PlanningPage : public QWidget {
     void resetMap(int removed = -1);
     void resizeEvent(QResizeEvent *) override;
 
-  public:
+public:
     void cancelAction();
     PlanningPage(Store &, QButtonGroup *, QVBoxLayout *, QWidget *);
 };

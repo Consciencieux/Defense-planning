@@ -1,9 +1,6 @@
 #include "algorithms/Plan.h"
 #include "core/MinHeap.h"
-#include <algorithm>
-#include <numeric>
 
-using namespace std;
 namespace {
 constexpr long long INF = 1LL << 60;
 
@@ -23,7 +20,8 @@ Result shortest(const Graph &g, int s, int t, bool risk, bool replay) {
             Array<int> path;
             for (int i = u; i != s; i = prev[i].to)
                 path.push_back(prev[i].edge);
-            reverse(path.begin(), path.end());
+            for (int i = 0, j = path.size() - 1; i < j; ++i, --j)
+                std::swap(path[i], path[j]);
             if (u == t) {
                 r.vertex = t;
                 r.value = cost;
@@ -48,7 +46,8 @@ Result shortest(const Graph &g, int s, int t, bool risk, bool replay) {
 
 // 已经过的地域不能再走。用广度优先遍历估计剩余补给的上限，抵达终点后不再扩展。
 long long remainingSupply(const Graph &g, int start, int target, Array<bool> seen) {
-    Array<int> queue{start};
+    Array<int> queue;
+    queue.push_back(start);
     seen[start] = true;
     long long total = 0;
     for (int head = 0; head < queue.size(); ++head) {
@@ -68,7 +67,7 @@ struct SupplySearch {
     const Graph &graph;
     int target;
     bool replay;
-    stop_token stop;
+    std::stop_token stop;
     Array<bool> used;
     Array<int> path;
     Result best;
@@ -104,7 +103,7 @@ struct SupplySearch {
 Result network(const Graph &g, bool replay) {
     Result r;
     Array<int> parent(g.adj.size());
-    iota(parent.begin(), parent.end(), 0);
+    for (int i = 0; i < parent.size(); ++i) parent[i] = i;
     MinHeap order;
     for (int i = 0; i < g.roads.size(); ++i) order.push({g.roads[i].length, i});
     auto root = [&](int x) {
@@ -115,7 +114,7 @@ Result network(const Graph &g, bool replay) {
         return x;
     };
     while (!order.empty()) {
-        int i = order.pop().second;
+        int i = order.pop().index;
         auto e = g.roads[i];
         int a = root(e.a), b = root(e.b);
         if (a == b) continue;
@@ -184,7 +183,7 @@ Result site(const Graph &g, const Array<int> &candidates) {
 }
 } // namespace
 Result plan(const Graph &g, Mode mode, int s, int t, const Array<int> &candidates,
-            bool replay, stop_token stop) {
+            bool replay, std::stop_token stop) {
     if (g.adj.empty()) return {};
     if (mode == Network) return network(g, replay);
     if (mode == Site) return site(g, candidates);

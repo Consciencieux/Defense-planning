@@ -1,9 +1,11 @@
 #include "Graph.h"
 
 int Graph::findRoad(int a, int b, int except) const {
-    const std::pair<int, int> key = std::minmax(a, b);
-    for (int i = 0; i < roads.size(); ++i)
-        if (i != except && roads[i].endpoints() == key) return i;
+    for (int i = 0; i < roads.size(); ++i) {
+        if (i == except) continue;
+        const Road &road = roads[i];
+        if ((road.a == a && road.b == b) || (road.a == b && road.b == a)) return i;
+    }
     return -1;
 }
 
@@ -21,7 +23,8 @@ void Graph::setRegion(int row, Region region) {
     if (row < 0) {
         regions.push_back(std::move(region));
         adj.push_back({});
-    } else regions[row] = std::move(region);
+    } else
+        regions[row] = std::move(region);
 }
 
 void Graph::removeRegion(int row) {
@@ -38,8 +41,10 @@ void Graph::removeRegion(int row) {
 }
 
 void Graph::setRoad(int row, Road road) {
-    if (row < 0) roads.push_back(road);
-    else roads[row] = road;
+    if (row < 0)
+        roads.push_back(road);
+    else
+        roads[row] = road;
     build();
 }
 

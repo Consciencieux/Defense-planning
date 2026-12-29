@@ -5,6 +5,6 @@
 class Window : public QDialog {
     void keyPressEvent(QKeyEvent *) override;
 
-  public:
+public:
     explicit Window(Store &, QWidget *parent = nullptr);
 };

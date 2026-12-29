@@ -7,7 +7,7 @@
 namespace {
 constexpr qreal maximumScale = 4.0;
 constexpr QRect terrainBounds(-570, -320, 1900, 1280);
-}
+} // namespace
 
 Atlas::Atlas(Store &store, QWidget *parent) : QGraphicsView(parent), db(store) {
     setScene(new QGraphicsScene(this));
@@ -40,7 +40,7 @@ void Atlas::locate(int node) {
         double factor = qMin(maximumScale, minimumScale * 1.6);
         setTransform(QTransform::fromScale(factor, factor));
         setDragMode(ScrollHandDrag);
-        if (viewChanged) viewChanged();
+        emit viewChanged();
     }
     travel.setStartValue(start);
     travel.setEndValue(positions()[node]);
@@ -52,7 +52,7 @@ void Atlas::fit() {
     frameArea(layoutBounds());
     minimumScale = transform().m11();
     setDragMode(NoDrag);
-    if (viewChanged) viewChanged();
+    emit viewChanged();
 }
 
 void Atlas::setOverlayMargins(const QMargins &margins) {
@@ -82,7 +82,7 @@ void Atlas::zoom(double factor) {
     if (next <= minimumScale + 1e-6) return fit();
     scale(next / current, next / current);
     setDragMode(atMinimumZoom() ? NoDrag : ScrollHandDrag);
-    if (viewChanged) viewChanged();
+    emit viewChanged();
 }
 
 bool Atlas::atMinimumZoom() const { return minimumScale > 0 && transform().m11() <= minimumScale + 1e-6; }
@@ -94,14 +94,14 @@ void Atlas::locateRoad(int index, bool highlight) {
     selectedRoad = highlight ? index : -1;
     frameArea(roadPath(index).boundingRect().adjusted(-80, -80, 80, 80));
     setDragMode(atMinimumZoom() ? NoDrag : ScrollHandDrag);
-    if (viewChanged) viewChanged();
+    emit viewChanged();
     viewport()->update();
 }
 
 void Atlas::frameArea(const QRectF &bounds) {
     travel.stop();
     auto area = viewport()->rect().marginsRemoved(overlayMargins);
-    auto scale = std::clamp(std::min(area.width()/bounds.width(), area.height()/bounds.height()),
+    auto scale = std::clamp(std::min(area.width() / bounds.width(), area.height() / bounds.height()),
                             minimumScale, maximumScale);
     setTransform(QTransform::fromScale(scale, scale));
     centerOn(bounds.center() - QPointF(area.center() - viewport()->rect().center()) / scale);
@@ -172,12 +172,11 @@ int Atlas::roadAt(QPointF point) const {
 }
 
 void Atlas::contextMenuEvent(QContextMenuEvent *event) {
-    if (!context) return;
     auto point = mapToScene(event->pos());
     markedNode = hit(point);
     markedRoad = markedNode < 0 ? roadAt(point) : -1;
     viewport()->update();
-    context(markedNode, markedRoad, point, event->globalPos());
+    emit context(markedNode, markedRoad, point, event->globalPos());
     markedRoad = -1;
     markedNode = -1;
     viewport()->update();
@@ -204,8 +203,9 @@ void Atlas::mouseMoveEvent(QMouseEvent *event) {
     if (!event->buttons()) {
         bool clickable = !tip.isEmpty();
         viewport()->setCursor(placing || source >= 0 ? Qt::CrossCursor
-                              : clickable ? Qt::PointingHandCursor
-                              : atMinimumZoom() ? Qt::ArrowCursor : Qt::OpenHandCursor);
+                              : clickable            ? Qt::PointingHandCursor
+                              : atMinimumZoom()      ? Qt::ArrowCursor
+                                                     : Qt::OpenHandCursor);
     }
     if (hover != node) {
         hover = node;
@@ -224,9 +224,12 @@ void Atlas::mouseReleaseEvent(QMouseEvent *event) {
         (event->pos() - press).manhattanLength() >= QApplication::startDragDistance()) return;
     auto point = mapToScene(event->pos());
     int node = hit(point);
-    if (placing) place(point);
-    else if (node >= 0) select(node);
-    else if (int edge = roadAt(point); edge >= 0 && source < 0) selectRoad(edge);
+    if (placing)
+        emit place(point);
+    else if (node >= 0)
+        emit select(node);
+    else if (int edge = roadAt(point); edge >= 0 && source < 0)
+        emit selectRoad(edge);
 }
 
 void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
@@ -298,7 +301,8 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
         const bool pin = (winner || endNode == i) && i != source && i != markedNode;
         const bool selected = stops[i] || chosen.contains(i) || i == startNode || pin;
         const bool emphasis = disconnected.contains(i) || i == source || i == markedNode || i == focusNode || i == hover || i == preview;
-        QColor color = winner ? QColor("#d76b08") : pin ? c.endMarker : primary;
+        QColor color = winner ? QColor("#d76b08") : pin ? c.endMarker
+                                                        : primary;
         if (i == source || i == markedNode) color = QColor("#a348d0");
         if (disconnected.contains(i)) color = c.endMarker;
         if (!selected && !emphasis) color = ink;
@@ -331,7 +335,9 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
             } else
                 disk(head, 5, Qt::white);
         } else {
-            const int radius = i == startNode || emphasis ? 10 : chosen.contains(i) ? 8 : selected ? 5 : 4;
+            const int radius = i == startNode || emphasis ? 10 : chosen.contains(i) ? 8
+                                                             : selected             ? 5
+                                                                                    : 4;
             disk(at, radius + 1.6, Qt::white);
             disk(at, radius, color);
             if (i != startNode && !emphasis && !chosen.contains(i)) disk(at, radius - 2, Qt::white);
@@ -385,8 +391,13 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
             auto center = lines[i].pointAtPercent(.5);
             QRectF box(0, 0, QFontMetricsF(font).horizontalAdvance(number) + 10, 18);
             box.moveCenter(center);
-            if (std::any_of(occupied.begin(), occupied.end(), [&](auto rect) { return rect.intersects(box); }))
-                continue;
+            bool overlaps = false;
+            for (const auto &rect : occupied)
+                if (rect.intersects(box)) {
+                    overlaps = true;
+                    break;
+                }
+            if (overlaps) continue;
             occupied.push_back(box);
             p.setBrush(halo);
             p.setPen(Qt::NoPen);

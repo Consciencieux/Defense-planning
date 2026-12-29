@@ -1,5 +1,5 @@
-#include "Planning.h"
 #include "Editor.h"
+#include "Planning.h"
 
 bool PlanningPage::editRegion(int row, QPointF location) {
     const bool create = row < 0;
@@ -11,8 +11,9 @@ bool PlanningPage::editRegion(int row, QPointF location) {
         if (item.isEmpty()) return dialog.fail(name, "请输入地名。");
         for (int i = 0; i < db.graph.regions.size(); ++i)
             if (i != row && db.name(i) == item) return dialog.fail(name, "该地名已存在。");
-        Region region{item.toStdString(), supply->value()};
-        if (saved(&dialog, db.saveRegion(row, region, location, dialog.description(item)))) dialog.accept();
+        const auto bytes = item.toUtf8();
+        Region region{bytes.constData(), supply->value(), int(bytes.size())};
+        if (saved(&dialog, db.saveRegion(row, std::move(region), location, dialog.description(item)))) dialog.accept();
     });
     return dialog.exec() == QDialog::Accepted;
 }
@@ -61,10 +62,8 @@ void PlanningPage::bindEditing() {
         const auto &move = moves[cursor];
         if (moveRegion(move.node, move.after)) ++cursor;
     });
-    atlas->place = [this](QPointF point) { placeAt(point); };
-    atlas->context = [this](int node, int road, QPointF point, QPoint global) {
-        mapMenu(node, road, point, global);
-    };
+    connect(atlas, &Atlas::place, this, &PlanningPage::placeAt);
+    connect(atlas, &Atlas::context, this, &PlanningPage::mapMenu);
 }
 
 void PlanningPage::finishRoad(int index) {
@@ -118,11 +117,14 @@ void PlanningPage::mapMenu(int node, int road, QPointF point, QPoint global) {
     auto *move = node >= 0 ? menu.addAction("移动地域") : nullptr;
     auto *action = menu.exec(global);
     if (!action) return;
-    if (action == move) beginPlace(node);
-    else if (action == link) connectFrom(node);
+    if (action == move)
+        beginPlace(node);
+    else if (action == link)
+        connectFrom(node);
     else if (action == edit) {
         if (node >= 0 ? editRegion(node) : editRoad(road)) resetMap();
-    } else if (action == remove && removeMapRecord(node, road)) resetMap(node);
+    } else if (action == remove && removeMapRecord(node, road))
+        resetMap(node);
 }
 
 void PlanningPage::connectFrom(int node) {

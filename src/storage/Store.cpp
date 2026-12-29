@@ -34,16 +34,16 @@ QString Store::load() {
     for (QJsonValue v : obj["regions"].toArray()) {
         auto a = v.toArray();
         if (a.size() != 4 || a[0].toString().isEmpty() || a[1].toInt(-1) < 0) return error;
-        graph.regions.push_back({a[0].toString().toStdString(), a[1].toInt()});
+        const auto name = a[0].toString().toUtf8();
+        graph.regions.push_back({name.constData(), a[1].toInt(), int(name.size())});
         positions.push_back(QPointF(a[2].toDouble(), a[3].toDouble()));
     }
     for (QJsonValue v : obj["roads"].toArray()) {
         auto a = v.toArray();
         if (a.size() != 4) return error;
         Road e{a[0].toInt(-1), a[1].toInt(-1), a[2].toInt(), a[3].toInt(-1)};
-        const auto key = e.endpoints();
-        if (key.first < 0 || key.second >= positions.size() || e.a == e.b ||
-            e.length <= 0 || e.risk < 0)
+        if (e.a < 0 || e.a >= positions.size() || e.b < 0 || e.b >= positions.size() ||
+            e.a == e.b || e.length <= 0 || e.risk < 0)
             return error;
         graph.roads.push_back(e);
     }
@@ -90,8 +90,7 @@ QString Store::save(QString event) {
     for (auto e : graph.roads)
         roads.append(QJsonArray{e.a, e.b, e.length, e.risk});
     for (const auto &u : users)
-        accounts.append(QJsonObject{{"id", u.id}, {"name", u.name}, {"admin", u.admin}, {"age", u.age},
-                                    {"gender", u.gender}, {"home", u.home}, {"salt", u.salt}, {"hash", u.hash}});
+        accounts.append(QJsonObject{{"id", u.id}, {"name", u.name}, {"admin", u.admin}, {"age", u.age}, {"gender", u.gender}, {"home", u.home}, {"salt", u.salt}, {"hash", u.hash}});
     for (const auto &l : logs)
         history.append(QJsonObject{{"time", l.time}, {"account", l.account}, {"event", l.event}});
     QJsonDocument doc(QJsonObject{{"regions", regions}, {"roads", roads}, {"users", accounts}, {"logs", history}});
@@ -107,15 +106,18 @@ QString Store::save(QString event) {
 
 QString Store::saveRegion(int row, Region region, QPointF location, const QString &event) {
     Region old{};
-    if (row < 0) positions.push_back(location);
-    else old = graph.regions[row];
+    if (row < 0)
+        positions.push_back(location);
+    else
+        old = graph.regions[row];
     graph.setRegion(row, std::move(region));
     QString error = save(event);
     if (error.isEmpty()) return {};
     if (row < 0) {
         positions.pop_back();
         graph.removeRegion(positions.size());
-    } else graph.setRegion(row, std::move(old));
+    } else
+        graph.setRegion(row, std::move(old));
     return error;
 }
 
@@ -137,8 +139,10 @@ QString Store::saveRoad(int row, Road road, const QString &event) {
     graph.setRoad(row, road);
     QString error = save(event);
     if (!error.isEmpty()) {
-        if (row < 0) graph.removeRoad(graph.roads.size() - 1);
-        else graph.setRoad(row, old);
+        if (row < 0)
+            graph.removeRoad(graph.roads.size() - 1);
+        else
+            graph.setRoad(row, old);
     }
     return error;
 }
@@ -159,12 +163,16 @@ QString Store::moveRegion(int row, QPointF location) {
 }
 
 QString Store::saveUser(int row, User user, const QString &event) {
-    if (row < 0) users.push_back(std::move(user));
-    else std::swap(users[row], user);
+    if (row < 0)
+        users.push_back(std::move(user));
+    else
+        std::swap(users[row], user);
     QString error = save(event);
     if (!error.isEmpty()) {
-        if (row < 0) users.pop_back();
-        else users[row] = std::move(user);
+        if (row < 0)
+            users.pop_back();
+        else
+            users[row] = std::move(user);
     }
     return error;
 }

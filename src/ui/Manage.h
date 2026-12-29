@@ -2,7 +2,8 @@
 #include "storage/Store.h"
 #include <QtWidgets>
 
-enum Kind { Users, Logs };
+enum Kind { Users,
+            Logs };
 
 class ManagementPage : public QWidget {
     Q_OBJECT
@@ -22,12 +23,12 @@ class ManagementPage : public QWidget {
     void updateActions();
     void removeCurrent();
 
-  signals:
+signals:
     void changed();
 
-  public slots:
+public slots:
     void refresh();
 
-  public:
+public:
     ManagementPage(Store &, Kind, QWidget *parent = nullptr);
 };

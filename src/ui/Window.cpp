@@ -1,7 +1,7 @@
 #include "Window.h"
-#include "Workspace.h"
 #include "Manage.h"
 #include "Planning.h"
+#include "Workspace.h"
 
 Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
     setWindowTitle("大周防务建设规划系统");

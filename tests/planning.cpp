@@ -3,9 +3,9 @@
 
 int main() {
     // 三种路径目标分别走不同路线，选址可借道候选集外的顶点。
-    Graph g{{{"A", 2}, {"B", 3}, {"C", 8}, {"D", 1}},
-            {{0, 1, 1, 6}, {1, 3, 1, 4}, {0, 2, 5, 1}, {2, 3, 6, 0}, {1, 2, 2, 5}},
-            {}};
+    const Region cities[]{{"A", 2}, {"B", 3}, {"C", 8}, {"D", 1}};
+    const Road roads[]{{0, 1, 1, 6}, {1, 3, 1, 4}, {0, 2, 5, 1}, {2, 3, 6, 0}, {1, 2, 2, 5}};
+    Graph g{cities, roads, {}};
     g.build();
     auto check = [](bool ok, const char *test) {
         if (!ok) {
@@ -13,6 +13,14 @@ int main() {
             std::exit(1);
         }
     };
+    Array<Region> records(cities);
+    records.push_back(records[0]);
+    records[0].name[0] = 'X';
+    check(records[4].name[0] == 'A' && cities[0].name[0] == 'A', "deep copy during growth");
+    Array<Region> moved = std::move(records);
+    records.push_back({"Z", 1});
+    check(moved.size() == 5 && records.size() == 1, "reuse moved array");
+
     check(g.findRoad(1, 0) == 0, "undirected edge lookup");
     check(g.findRoad(0, 1, 0) == -1, "ignore current edge when editing");
     check(g.findRoad(0, 3) == -1, "missing edge");
@@ -20,7 +28,8 @@ int main() {
     check(plan(g, Risk, 0, 3).value == 1, "risk");
     check(plan(g, Supply, 0, 3).value == 14, "supply");
     check(plan(g, Network, 0, 0).value == 4, "tree");
-    auto center = plan(g, Site, 0, 0, {0, 2, 3});
+    const int sites[]{0, 2, 3};
+    auto center = plan(g, Site, 0, 0, sites);
     check(center.value == 5 && center.edges.size() == 3 && center.sites.size() == 3 && center.steps.empty(), "site comparison");
     for (auto mode : {Distance, Risk, Supply, Network}) {
         auto plain = plan(g, mode, 0, 3);
@@ -33,11 +42,11 @@ int main() {
     Graph copy = g;
     g.roads.clear();
     g.build();
+    const int ends[]{0, 3};
     for (auto m : {Distance, Risk, Supply, Network, Site})
-        check(plan(g, m, 0, 3, {0, 3}).vertex == -1, "disconnected");
+        check(plan(g, m, 0, 3, ends).vertex == -1, "disconnected");
     check(plan(copy, Distance, 0, 3).value == 2, "independent graph snapshot");
-    g.roads = {{2, 3, 1, 0}};
-    g.build();
+    g.setRoad(-1, {2, 3, 1, 0});
     auto outside = plan(g, Network, 0, 0).disconnected;
     check(outside.size() == 2 && outside.contains(0) && outside.contains(1), "largest component");
     g.roads.push_back({1, 0, 1, 0});
@@ -46,11 +55,12 @@ int main() {
     check(outside.size() == 2 && outside.contains(2) && outside.contains(3), "component tie");
 
     // 删除中间顶点后保留其他边的顺序，并调整端点和邻接表编号。
-    Graph edited{{{"A", 0}, {"B", 0}, {"C", 0}, {"D", 0}, {"E", 0}},
-                 {{0, 2, 1, 0}, {0, 1, 2, 0}, {2, 4, 3, 0}, {1, 3, 4, 0}, {4, 0, 5, 0}}, {}};
+    const Region vertices[]{{"A", 0}, {"B", 0}, {"C", 0}, {"D", 0}, {"E", 0}};
+    const Road edges[]{{0, 2, 1, 0}, {0, 1, 2, 0}, {2, 4, 3, 0}, {1, 3, 4, 0}, {4, 0, 5, 0}};
+    Graph edited{vertices, edges, {}};
     edited.build();
     edited.removeRegion(1);
-    check(edited.regions.size() == 4 && edited.regions[1].name == "C", "vertex renumbering");
+    check(edited.regions.size() == 4 && edited.regions[1].name.size() == 1 && edited.regions[1].name[0] == 'C', "vertex renumbering");
     check(edited.roads.size() == 3 && edited.findRoad(0, 1) == 0 &&
           edited.findRoad(1, 3) == 1 && edited.findRoad(3, 0) == 2, "edge renumbering");
     for (int v = 0; v < edited.adj.size(); ++v) {
