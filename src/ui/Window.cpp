@@ -39,7 +39,7 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
         Ui::glyph(add("使用日志", 1, side), Ui::LineIcon::History);
         for (auto kind : {Users, Logs}) {
             auto *page = new ManagementPage(db, kind);
-            managementPages << page;
+            managementPages.push_back(page);
             stack->addWidget(page);
             connect(page, &ManagementPage::changed, this, [this, page] {
                 for (auto *other : managementPages)

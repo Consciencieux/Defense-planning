@@ -123,8 +123,12 @@ void UiTheme::apply(bool dark) {
     darkMode = dark;
     colors = dark ? darkPalette() : lightPalette();
     const ThemePalette &c = colors;
-    QHash<QString, QString> tokens;
-    auto add = [&](const QString &name, const QColor &color) { tokens.insert(name, color.name().toUpper()); };
+    QFile file(":/resources/theme.qss");
+    QString style;
+    if (file.open(QIODevice::ReadOnly)) style = QString::fromUtf8(file.readAll());
+    auto add = [&](const QString &name, const QColor &color) {
+        style.replace("{{" + name + "}}", color.name().toUpper());
+    };
     add("bgCanvas", c.bgCanvas);
     add("bgPanel", c.bgPanel);
     add("bgTrack", c.bgTrack);
@@ -146,13 +150,6 @@ void UiTheme::apply(bool dark) {
     add("bgHover", c.bgHover);
     add("bgSelected", c.bgSelected);
 
-    QFile file(":/resources/theme.qss");
-    QString style;
-    if (file.open(QIODevice::ReadOnly)) {
-        style = QString::fromUtf8(file.readAll());
-        for (auto it = tokens.cbegin(); it != tokens.cend(); ++it)
-            style.replace("{{" + it.key() + "}}", it.value());
-    }
     const QString suffix = dark ? "dark" : "light";
     style.replace("{{chevronImage}}", styleIcon("chevron-" + suffix, Ui::LineIcon::Chevron, c.textMuted));
     style.replace("{{checkImage}}", styleIcon("check-" + suffix, Ui::LineIcon::Check, c.accentButtonText));

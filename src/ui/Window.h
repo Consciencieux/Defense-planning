@@ -6,7 +6,7 @@ class ManagementPage;
 
 class Window : public QDialog {
 
-    QList<ManagementPage *> managementPages;
+    Array<ManagementPage *> managementPages;
     void keyPressEvent(QKeyEvent *) override;
 
   public:

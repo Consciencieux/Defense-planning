@@ -1,14 +1,14 @@
 #include "Terrain.h"
 #include <cmath>
 #include <algorithm>
-#include <array>
+#include "core/Array.h"
 #include <future>
 
 namespace {
 // Layout coordinates are schematic. The relief never changes graph distances.
 float noise(float x, float y) {
     static const auto field = [] {
-        std::array<float, 256 * 256> grid;
+        Array<float> grid(256 * 256);
         quint32 state = 3515;
         for (auto &value : grid) {
             state = 1664525u * state + 1013904223u;
@@ -50,21 +50,21 @@ struct ReliefPalette {
     float shadeScale;
 };
 
-using ReliefTiles = std::array<QImage, 2>;
+struct ReliefTiles { QImage images[2]; };
 
-const std::array<ReliefPalette, 2> reliefPalettes{{
+const ReliefPalette reliefPalettes[]{
     {QColor("#f6f4ee"), QColor("#baddb6"), QColor("#a3dbf6"), 1.f},
     {QColor("#272c36"), QColor("#254039"), QColor("#214b6b"), .46f}
-}};
+};
 
 ReliefTiles relief() {
     ReliefTiles tiles{QImage(terrainBounds.size(), QImage::Format_RGB32),
                       QImage(terrainBounds.size(), QImage::Format_RGB32)};
-    std::array<float, terrainBounds.width()> previous{};
+    float previous[terrainBounds.width()]{};
     for (int j = 0; j < terrainBounds.height(); ++j) {
-        std::array<QRgb *, 2> lines{
-            reinterpret_cast<QRgb *>(tiles[0].scanLine(j)),
-            reinterpret_cast<QRgb *>(tiles[1].scanLine(j))};
+        QRgb *lines[2]{
+            reinterpret_cast<QRgb *>(tiles.images[0].scanLine(j)),
+            reinterpret_cast<QRgb *>(tiles.images[1].scanLine(j))};
         float y = j + terrainBounds.y(), west = 0;
         for (int i = 0; i < terrainBounds.width(); ++i) {
             float x = i + terrainBounds.x();
@@ -74,7 +74,7 @@ ReliefTiles relief() {
             float green = std::clamp((h - .17f) * 1.12f, 0.f, 1.f);
             float edge = x - 908 + 68 * noise(x / 90, y / 108) + 20 * noise(x / 23, y / 25) +
                          8 * noise(x / 8, y / 7) + 3 * noise(x / 3, y / 3);
-            for (size_t theme = 0; theme < reliefPalettes.size(); ++theme) {
+            for (size_t theme = 0; theme < std::size(reliefPalettes); ++theme) {
                 const auto &[land, hills, water, shadeScale] = reliefPalettes[theme];
                 if (edge > 0) {
                     lines[theme][i] = water.rgb();
@@ -96,28 +96,29 @@ const std::shared_future<ReliefTiles> &reliefCache() {
 }
 
 // Subdivide the watercourses into smaller bends, keeping confluences fixed.
-void water(QPainter &p, const QPolygonF &course, double width) {
-    QPolygonF bank = course;
+void water(QPainter &p, const Array<QPointF> &course, double width) {
+    Array<QPointF> bank = course;
     for (int level = 0; level < 5; ++level) {
-        QPolygonF bends;
+        Array<QPointF> bends;
         for (int i = 1; i < bank.size(); ++i) {
             auto a = bank[i - 1], b = bank[i], d = b - a, m = (a + b) / 2;
-            bends << a << m + QPointF(-d.y(), d.x()) * (.16 * noise(m.x() / 7, m.y() / 7));
+            bends.push_back(a);
+            bends.push_back(m + QPointF(-d.y(), d.x()) * (.16 * noise(m.x() / 7, m.y() / 7)));
         }
-        bends << bank.last();
+        bends.push_back(bank.back());
         bank = std::move(bends);
     }
     auto pen = p.pen();
     pen.setWidthF(width);
     p.setPen(pen);
-    p.drawPolyline(bank);
+    p.drawPolyline(bank.begin(), bank.size());
 }
 } // namespace
 
 void prepareTerrain() { reliefCache(); }
 
 void drawTerrain(QPainter &p, const QRectF &area, bool dark) {
-    const auto &tile = reliefCache().get()[dark];
+    const auto &tile = reliefCache().get().images[dark];
     p.save();
     p.fillRect(area, dark ? QColor("#272c36") : QColor("#f5f3eb"));
     p.setRenderHint(QPainter::SmoothPixmapTransform);
