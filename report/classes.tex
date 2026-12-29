@@ -1,4 +1,4 @@
-\subsection{基础数据结构与算法接口}
+\subsection{数据结构编码}
 
 顺序表、图和最小堆是算法模块与业务模块共用的基础类。各类的数据成员见表 \ref{tab:structures-members}，其中指针成员用于连续存储或建立链式关系。
 
@@ -40,6 +40,8 @@
 \code{Road MinHeap::removeMin()} & 取出堆顶并重新调整堆。\\
 \end{longtable}
 
+\subsection{算法编码}
+
 图算法由 \code{Algorithms.h} 声明的普通函数实现，其入口见表 \ref{tab:algorithm-api}。各函数返回相应的结果结构体，供界面显示与回放。
 
 \begin{table}[!htbp]
@@ -73,7 +75,7 @@
 
 \code{SiteResult} 的 \code{SeqList<int> path(int start, int end) const} 成员函数用于读取结果中的顶点序列。其余返回值结构体只保存数据。回溯搜索文件内部的 \code{SupplySearch} 保存单次查询的状态，包括 \code{const Graph &g}、\code{int end}、\code{bool replay}、\code{std::stop_token stop}、\code{bool *visited}、\code{SeqList<int> path} 和 \code{PathResult result}。成员函数 \code{void dfs(int u, long long sum)} 执行递归搜索，具体设计见详细设计章。
 
-\subsection{系统业务类}
+\subsection{系统业务编码}
 
 \code{Records} 是业务层的主要类，分别以 \code{Graph graphData}、\code{SeqList<User> userData} 和 \code{SeqList<LogEntry> logData} 保存图、用户和日志，以 \code{QString account}、\code{bool admin} 和 \code{bool demo} 标明会话与数据环境。成员 \code{QByteArray savedFile} 保存最近一次成功读写的文件内容，用于写入失败后的恢复。
 
@@ -104,7 +106,7 @@
 \code{SeqList<int> searchRoads(const SeqList<Road> &roads, const QString &key) const} & 返回道路显示表中的匹配下标。\\
 \end{longtable}
 
-\subsection{界面类的组织}
+\subsection{界面编码}
 
 界面层通过 Qt 控件收集输入和呈现结果，管理页和研究员页面均以 \code{Records &db} 引用业务数据。界面类主要保存控件引用、交互状态及计算结果，各主要界面类的职责和代表性接口见表 \ref{tab:ui-classes}。
 
@@ -123,6 +125,6 @@
 \end{tabularx}
 \end{table}
 
-\code{LoginDialog} 同时引用正式和演示数据，通过 \code{activeStore()} 将当前数据环境交给按角色创建工作区的 \code{Window}。\code{ManagementPage} 的表格保留记录的原始下标，避免筛选后的显示行号与实际记录不对应。\code{Editor} 负责组织输入项及显示错误，具体业务校验仍由 \code{Records} 完成。
+\code{LoginDialog} 同时引用正式和演示数据，通过 \code{activeStore()} 将当前数据环境交给按角色创建工作区的 \code{Window}。\code{ManagementPage} 的表格保留记录的原始下标，避免筛选后的显示行号与实际记录不对应。\code{Editor} 负责组织输入项及显示错误，具体业务校验仍由 \code{Records} 完成。删除记录前由界面提供确认。
 
-研究员工作区由 \code{PlanningPage} 协调 \code{PlanningMap}、\code{PlanningPanel} 和 \code{Atlas}，并保存当前计算结果。\code{QTimer} 用于控制回放，\code{std::jthread} 用于后台查询。地图组件读取业务数据并保存用于绘制的道路列表、视野与标记状态，绘图采用场景坐标，显示曲线的长度不参与图算法计算。主题色板及切换状态由 \code{UiTheme} 统一管理。
+研究员工作区由 \code{PlanningPage} 协调 \code{PlanningMap}、\code{PlanningPanel} 和 \code{Atlas}，并保存当前计算结果。\code{QTimer} 用于控制回放，\code{std::jthread} 用于后台查询，线程独占本次查询的图副本，切换查询条件时取消旧任务，已停止任务的结果不再更新界面。地图组件读取业务数据并保存用于绘制的道路列表、视野与标记状态，绘图采用场景坐标，显示曲线的长度不参与图算法计算。地图点击通过场景坐标命中检测识别顶点和道路；图数据修改后更新搜索模型，地域移动支持撤销与重做。候选方案展示时，共用路段只高亮一次。主题色板及切换状态由 \code{UiTheme} 统一管理。
