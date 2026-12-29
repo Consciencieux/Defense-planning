@@ -66,6 +66,13 @@
 │   └── theme.qss                     # 界面样式表
 ├── data/
 │   └── atlas.json                    # 初始图数据
+├── report/
+│   ├── .gitignore                    # 公开报告文件跟踪清单
+│   ├── main.tex                     # 报告正文、格式和图表编排
+│   ├── classes.tex                  # 编码设计
+│   ├── references.bib               # 参考文献
+│   ├── personal.example.tex         # 公开封面占位模板
+│   └── figures/                     # TikZ 源图、截图及封面图件
 ├── tests/
 │   ├── planning.cpp                  # 路径、建设和选址算法测试
 │   └── records.cpp                   # 课程算例、账号日志、图数据及存档测试

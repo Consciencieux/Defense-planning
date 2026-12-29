@@ -1,0 +1,30 @@
+\begin{tikzpicture}[
+  font=\small,
+  operation/.style={draw, line width=.6pt, minimum height=.66cm, align=center, inner sep=3pt},
+  arrow/.style={-{Stealth[length=2mm,width=1.5mm]}, line width=.6pt}
+]
+  \node[operation,minimum width=4.8cm] (start) at (0,4.2) {启动并读取正式、演示数据};
+  \node[operation,minimum width=4.6cm] (login) at (0,3.0) {登录页：账号登录或演示入口};
+  \node[operation,minimum width=1.6cm] (retry) at (3.8,3.0) {显示错误};
+  \node[operation,minimum width=3.2cm,fill=black!5] (role) at (0,1.9) {确认当前角色};
+  \node[operation,minimum width=2.75cm] (admin) at (-1.6,.7) {管理员工作区};
+  \node[operation,minimum width=2.75cm] (researcher) at (1.6,.7) {研究员工作区};
+  \node[operation,minimum width=5.2cm] (result) at (0,-.6)
+    {执行业务操作、显示结果\\按需记录日志与保存};
+  \node[operation,minimum width=2cm] (end) at (0,-2.25) {结束};
+  \draw[arrow] (start) -- (login);
+  \draw[arrow] (login) -- node[right,font=\footnotesize] {成功} (role);
+  \draw[arrow] (login.east) -- node[above,font=\footnotesize,inner sep=0pt,yshift=3pt] {失败} (retry.west);
+  \draw[arrow] (retry.north) -- ++(0,.28) -| ([xshift=1.7cm]login.north);
+  \draw[arrow] (role.south) -- ++(0,-.15) -| (admin.north);
+  \draw[arrow] (role.south) -- ++(0,-.15) -| (researcher.north);
+  \draw[arrow] (admin.south) -- ([xshift=-1.6cm]result.north);
+  \draw[arrow] (researcher.south) -- ([xshift=1.6cm]result.north);
+  \draw[arrow] (result.east) -- ++(.55,0) |- ([xshift=1.75cm,yshift=-.25cm]result.south) -- ([xshift=1.75cm]result.south);
+  \node[font=\footnotesize,anchor=north] at (2.42,-1.39) {继续操作};
+  \draw[arrow] (result.west) -- (-3.6,-.6) |- (login.west);
+  \node[font=\footnotesize,anchor=west] at (-3.52,1.9) {退出登录};
+  \draw[arrow] (result) -- node[left,font=\footnotesize] {关闭窗口} (end);
+  \draw[arrow] ([xshift=1.8cm]login.south) -- ++(0,-.13) -| (4.45,2.28) |- (end.east);
+  \node[font=\footnotesize,anchor=east] at (4.35,-1.75) {关闭程序};
+\end{tikzpicture}

@@ -1,0 +1,27 @@
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw, line width=.6pt, align=center, inner sep=3pt, minimum height=.62cm},
+  arrow/.style={-{Stealth[length=2mm,width=1.5mm]},line width=.6pt}
+]
+  \node[box,minimum width=4.4cm,fill=black!5] (human) at (0,4.2) {人工下达开发任务};
+  \node[box,minimum width=4.4cm] (agent) at (0,3.3) {AI 编码智能体接收任务};
+  \node[box,minimum width=4.4cm,fill=black!5] (guide) at (0,2.4) {加载 \texttt{AGENTS.md}};
+  \node[box,minimum width=3.25cm] (links) at (-1.85,1.22) {文档路由链接\\按任务选择};
+  \node[box,minimum width=3.25cm] (constraints) at (1.85,1.22) {常驻硬约束\\边界、验证、同步};
+  \node[box,minimum width=3.25cm] (docs) at (-1.85,.05) {读取相关文档\\获取当前项目知识};
+  \node[box,minimum width=7.0cm,fill=black!5] (work) at (0,-1.13)
+    {依据任务、代码、文档及约束实施修改};
+  \node[box,minimum width=7.0cm] (change) at (0,-2.06) {更新代码与受影响的文档};
+  \node[box,minimum width=7.0cm] (review) at (0,-2.99) {验证与审查，保存同步后的项目版本};
+  \draw[arrow] (human) -- (agent);
+  \draw[arrow] (agent) -- (guide);
+  \draw[arrow] (guide.south) -- ++(0,-.12) -| (links.north);
+  \draw[arrow] (guide.south) -- ++(0,-.12) -| (constraints.north);
+  \draw[arrow] (links) -- (docs);
+  \draw[arrow] (docs.south) -- ([xshift=-1.85cm]work.north);
+  \draw[arrow] (constraints.south) -- ([xshift=1.85cm]work.north);
+  \draw[arrow] (work) -- (change);
+  \draw[arrow] (change) -- (review);
+  \draw[arrow] (review.west) -- ++(-.35,0) |- (docs.west);
+  \node[font=\footnotesize,anchor=east,align=center] at (-3.9,-1.65) {后续\\任务};
+\end{tikzpicture}

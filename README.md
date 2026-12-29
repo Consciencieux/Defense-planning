@@ -34,5 +34,6 @@
 - [系统架构、业务能力与算法设计](docs/ARCHITECTURE.md)
 - [仓库结构](docs/STRUCTURE.md)
 - [构建、测试与部署](docs/BUILD.md)
+- [课程设计报告源码](report/main.tex)（[编译方法](docs/BUILD.md#课程设计报告)）
 - [贡献指南](CONTRIBUTING.md)
 - [更新记录](CHANGELOG.md)

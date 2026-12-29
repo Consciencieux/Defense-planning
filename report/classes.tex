@@ -1,0 +1,127 @@
+\subsection{基础数据结构与算法接口}
+
+顺序表、图和最小堆是算法模块与业务模块共用的基础类。各类的数据成员见表 \ref{tab:structures-members}，其中指针成员用于连续存储或建立链式关系。
+
+\begin{table}[H]
+\centering
+\caption{基础数据结构的数据成员}\label{tab:structures-members}
+\begin{tabularx}{\linewidth}{@{}P{2.4cm}P{6.2cm}X@{}}
+\toprule 类名 & 成员定义 & 含义\\\midrule
+\code{SeqList<T>} & \code{T *data; int length, capacity;} & 连续存储区、表长和容量。\\
+\code{Region} & \code{std::string name; int supply; double x, y;} & 地域名称、补给和坐标。\\
+\code{Vertex} & \code{Region data; EdgeNode *first;} & 地域记录及首边指针。\\
+\code{EdgeNode} & \code{int adjvex, length, risk, order; bool forward; EdgeNode *next;} & 邻接顶点、边权、录入次序及方向、后继指针。\\
+\code{Road} & \code{int a, b, length, risk, order;} & 道路两端下标、边权和录入次序。\\
+\code{Graph} & \code{SeqList<Vertex> vertices; int nextOrder;} & 顶点表及下一条道路的录入次序。\\
+\code{MinHeap} & \code{SeqList<Road> heap;} & 存放堆元素的顺序表。\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\code{SeqList<T>} 的构造、析构及复制操作分别负责分配、释放和独立复制数组。通过 \code{size()} 与 \code{operator[]} 读取表长和元素，插入、删除及查找接口见表 \ref{tab:structures-api}。图类管理边结点的生存期，通过 \code{vertexCount()}、\code{region()} 和 \code{first()} 分别读取顶点数量、地域资料及首边指针。最小堆通过 \code{empty()} 判断是否为空。
+
+\begin{longtable}{@{}P{7.8cm}p{\dimexpr\linewidth-7.8cm-2\tabcolsep\relax}@{}}
+\caption{基础数据结构的主要成员函数}\label{tab:structures-api}\\
+\toprule 函数声明 & 功能\\\midrule\endfirsthead
+\multicolumn{2}{c}{\heiti\zihao{-5}续表~\thetable}\\[3pt]
+\toprule 函数声明 & 功能\\\midrule\endhead
+\bottomrule\endfoot
+\code{bool SeqList::insert(int pos, T value)} & 在指定位置插入元素。\\
+\code{void SeqList::append(const T &value)} & 在表尾追加元素。\\
+\code{bool SeqList::remove(int pos)} & 删除指定位置的元素。\\
+\code{int SeqList::search(const T &value) const} & 顺序查找，失败返回 $-1$。\\
+\code{const EdgeNode *Graph::findEdge(int u, int v) const} & 查找两顶点之间的边。\\
+\code{void Graph::insertVertex(const Region &region)} & 追加顶点。\\
+\code{bool Graph::updateVertex(int u, const Region &region)} & 修改顶点的地域资料。\\
+\code{bool Graph::removeVertex(int u)} & 删除顶点及其关联边。\\
+\code{bool Graph::insertEdge(const Road &r)} & 插入边。\\
+\code{bool Graph::updateEdge(int u, int v, const Road &r)} & 修改已有边。\\
+\code{bool Graph::removeEdge(int u, int v)} & 删除边。\\
+\code{MinHeap(const SeqList<Road> &roads)} & 根据道路表建立最小堆。\\
+\code{Road MinHeap::removeMin()} & 取出堆顶并重新调整堆。\\
+\end{longtable}
+
+图算法由 \code{Algorithms.h} 声明的普通函数实现，其入口见表 \ref{tab:algorithm-api}。各函数返回相应的结果结构体，供界面显示与回放。
+
+\begin{table}[!htbp]
+  \centering
+  \caption{图算法入口}\label{tab:algorithm-api}
+  \begin{tabularx}{\linewidth}{@{}P{10.3cm}X@{}}
+    \toprule 函数声明 & 功能\\\midrule
+    \code{PathResult dijkstra(const Graph &g, int start, int end, bool byRisk, bool replay = false)} & 单源最短路查询。\\
+    \code{PathResult maxSupply(const Graph &g, int start, int end, bool replay = false, std::stop_token stop = {})} & 回溯搜索路径。\\
+    \code{ConstructionResult kruskal(const Graph &g, bool replay = false)} & 构造最小生成树。\\
+    \code{SiteResult floyd(const Graph &g, const SeqList<int> &candidates)} & 全源最短路计算。\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+表 \ref{tab:result-members} 列出各结果类型的数据成员。
+
+\begin{table}[H]
+\centering
+\caption{算法结果的数据成员}\label{tab:result-members}
+\begin{tabularx}{\linewidth}{@{}P{3.0cm}P{6.2cm}X@{}}
+\toprule 类型 & 成员定义 & 含义\\\midrule
+\code{Path} & \code{SeqList<int> vertices; long long value;} & 顶点序列及目标值。\\
+\code{PathResult} & \code{Path best; SeqList<Path> steps;} & 查询结果与回放记录。\\
+\code{SpanningTree} & \code{SeqList<Road> edges; long long length;} & 树的边记录与总里程。\\
+\code{ConstructionResult} & \code{bool connected; SpanningTree tree; SeqList<SpanningTree> steps; SeqList<int> disconnected;} & 连通状态、结果和回放记录。\\
+\code{Site} & \code{int vertex; long long sum;} & 候选顶点及距离总和。\\
+\code{SiteResult} & \code{SeqList<Site> sites; SeqList<int> winners; long long minimum; SeqList<SeqList<int>> next;} & 候选结果、最优结果与下一站矩阵。\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\code{SiteResult} 的 \code{SeqList<int> path(int start, int end) const} 成员函数用于读取结果中的顶点序列。其余返回值结构体只保存数据。回溯搜索文件内部的 \code{SupplySearch} 保存单次查询的状态，包括 \code{const Graph &g}、\code{int end}、\code{bool replay}、\code{std::stop_token stop}、\code{bool *visited}、\code{SeqList<int> path} 和 \code{PathResult result}。成员函数 \code{void dfs(int u, long long sum)} 执行递归搜索，具体设计见详细设计章。
+
+\subsection{系统业务类}
+
+\code{Records} 是业务层的主要类，分别以 \code{Graph graphData}、\code{SeqList<User> userData} 和 \code{SeqList<LogEntry> logData} 保存图、用户和日志，以 \code{QString account}、\code{bool admin} 和 \code{bool demo} 标明会话与数据环境。成员 \code{QByteArray savedFile} 保存最近一次成功读写的文件内容，用于写入失败后的恢复。
+
+\code{User} 的 \code{QString id, name, gender, home, salt, hash} 分别保存账号、姓名、性别、籍贯、盐和密码摘要；\code{int age} 为年龄，\code{bool admin} 标明角色。\code{LogEntry} 使用 \code{QString time, account, event} 保存操作时间、账号、操作内容。\code{PathMetrics} 的 \code{long long length, risk, supply} 保存结果的三项数值。\code{EditResult} 的 \code{QString error} 和 \code{bool inputError} 表示错误信息及其是否来自表单输入；\code{bool ok() const} 用于判断修改是否成功。
+
+业务函数集中在 \code{Records} 中，界面可通过 \code{graph()}、\code{users()}、\code{logs()} 获得只读引用。内部的 \code{userError()} 和 \code{regionError()} 为编辑与存档读取共用的校验函数。账号支持查询、增删改，日志由系统记录，管理员只能查询、编辑或删除。表 \ref{tab:business-api} 列出主要业务接口，演示入口、地图位置调整及查询输入检查另由辅助函数处理。函数返回错误信息或编辑结果，由界面统一处理。 \code{pathMetrics()} 根据路径顶点序列汇总里程、危险值和补给，返回 \code{PathMetrics}。\code{recordRoute()}、\code{recordNetwork()} 和 \code{recordSites()} 接收相应页面的计算结果，生成操作日志并保存，返回错误信息。
+
+\begin{longtable}{@{}P{8.4cm}p{\dimexpr\linewidth-8.4cm-2\tabcolsep\relax}@{}}
+\caption{Records 的主要业务接口}\label{tab:business-api}\\
+\toprule 函数声明 & 功能\\\midrule\endfirsthead
+\multicolumn{2}{c}{\heiti\zihao{-5}续表~\thetable}\\[3pt]
+\toprule 函数声明 & 功能\\\midrule\endhead
+\bottomrule\endfoot
+\code{QString load()} & 读取初始数据或存档。\\
+\code{QString login(const QString &id, const QString &password)} & 校验账号及密码。\\
+\code{QString logout()} & 退出登录。\\
+\code{SeqList<int> searchUsers(const QString &key) const} & 筛选研究员记录。\\
+\code{EditResult saveUser(int row, User user, const QString &password)} & 新增或编辑研究员账号。\\
+\code{QString removeUser(int row)} & 删除研究员账号。\\
+\code{SeqList<int> searchLogs(const QString &key, const QString &account) const} & 筛选日志。\\
+\code{QString editLog(int row, const QString &event)} & 修改日志内容。\\
+\code{QString removeLog(int row)} & 删除日志。\\
+\code{EditResult saveRegion(int row, const Region &region)} & 新增或修改地域。\\
+\code{QString removeRegion(int row)} & 删除地域。\\
+\code{EditResult saveRoad(const Road &road, const Road *original)} & 新增或修改道路。\\
+\code{QString removeRoad(const Road &road)} & 删除道路。\\
+\code{SeqList<int> searchRegions(const QString &key) const} & 筛选地域记录。\\
+\code{SeqList<int> searchRoads(const SeqList<Road> &roads, const QString &key) const} & 返回道路显示表中的匹配下标。\\
+\end{longtable}
+
+\subsection{界面类的组织}
+
+界面层采用 Qt 控件构成页面，业务数据仍由 \code{Records} 保存。下列类按照界面分工组织，主要数据成员用于保存控件引用与本次操作的状态。
+
+\code{LoginDialog} 以 \code{Records &db, &sample} 引用两份数据，使用 \code{Records *active} 指向当前环境；\code{QLineEdit *id, *password}、\code{QLabel *error} 和 \code{QCheckBox *reveal} 分别对应登录输入、错误提示和密码显示选项。\code{Records *activeStore() const} 返回当前环境，\code{void reset()} 重置表单。
+
+\code{Window} 通过构造函数 \code{Window(Records &, QWidget *parent)} 按角色建立工作区。它没有额外的数据成员，\code{void keyPressEvent(QKeyEvent *)} 负责处理窗口快捷键。
+
+\code{ManagementPage} 保存 \code{Records &db} 和 \code{Kind kind}，以及 \code{QTableWidget *table}、\code{QLineEdit *searchField}、\code{QComboBox *accountFilter} 等列表和筛选控件。\code{void refreshTable(int selected)} 刷新表格，\code{int selectedRecord() const} 返回所选记录的原始下标，\code{bool editUser(int row)} 与 \code{bool editLog(int row)} 分别打开账号及日志编辑。筛选后的表格行号与原记录下标可能不同，因此表格保留原下标，避免编辑错误的记录。
+
+\code{Editor} 的 \code{QFormLayout *form} 保存表单布局，\code{QPushButton *save} 和 \code{QLabel *error} 分别承担保存入口与错误提示，\code{QMetaObject::Connection clearError} 用于撤除已过时的错误反馈。\code{QLineEdit *field(const QString &label, const QString &value)} 建立文字输入项，\code{void fail(QWidget *invalid, const QString &reason)} 显示对应的输入错误。
+
+\code{PlanningPage} 持有 \code{Records &db}、\code{PlanningMap *map}、\code{Atlas *atlas} 和 \code{PlanningPanel *panel}，使用 \code{PathResult route}、\code{ConstructionResult network}、\code{SiteResult camp} 保存当次计算结果；\code{QTimer timer} 与 \code{std::jthread worker} 分别用于回放与后台查询。地域移动使用 \code{QList<Move> moves} 和 \code{int cursor} 记录操作；嵌套结构体 \code{Move} 以 \code{int node} 和 \code{QPointF before, after} 保存地域下标及移动前后的坐标。\code{void refresh(bool record)} 按当前输入发起查询并更新结果，\code{void render(int)} 呈现指定结果，\code{void cancelAction()} 取消当前操作。
+
+\code{PlanningMap} 以 \code{Atlas *atlas} 保存地图视图，\code{QLineEdit *mapSearch} 与 \code{QStandardItemModel *searchModel} 分别保存搜索输入与候选列表，\code{bool manualLayer} 记录图层是否由用户手动选择。\code{Atlas *view() const} 返回地图，\code{void refreshSearch()} 刷新搜索数据，\code{void follow(Mode mode)} 切换相应的图层。
+
+\code{PlanningPanel} 使用 \code{QButtonGroup *tasks} 保存任务选择，\code{QComboBox *from, *to} 保存起终点控件，\code{QPushButton *option[3]} 表示查询条件，\code{QSlider *scrubber} 表示回放进度。\code{int startIndex() const} 和 \code{int endIndex() const} 返回输入下标，\code{void setEndpoint(bool start, int index)} 设置起点或终点，\code{void showFrame(int index, int count, const QString &text)} 更新回放显示。
+
+\code{Atlas} 继承 Qt 的 \code{QGraphicsView}，以 \code{Records &db} 引用业务数据，\code{SeqList<Road> displayRoads} 保存待绘制的道路，\code{QList<QRectF> labels} 保存文字命中范围；其他成员记录当前缩放、地图标记及编辑状态。\code{void refreshRoads()} 从数据层读取当前道路，\code{void locate(int)} 定位地域，\code{void zoom(double)} 调整视野倍率，\code{void fit()} 恢复全图。地图绘制使用场景坐标，显示曲线的长度不参与图算法计算。
+
+\code{UiTheme} 以 \code{ThemePalette colors} 保存颜色，以 \code{bool darkMode} 记录当前模式。\code{ThemePalette} 的成员均为 \code{QColor}，分别对应界面背景、边框、文字和状态颜色。\code{void restore()} 恢复主题设置，\code{void setDark(bool)} 切换主题，\code{const ThemePalette &palette() const} 提供当前色板。内部辅助绘制类 \code{ComboDelegate} 与 \code{EndpointRail} 无独立数据成员，分别覆写 \code{void paint(QPainter *, const QStyleOptionViewItem &, const QModelIndex &) const} 和 \code{void paintEvent(QPaintEvent *)} 以绘制下拉选项和起终点图标。\code{Atlas::RenderFrame} 以 \code{Atlas &atlas}、\code{QPainter &p} 引用地图与画笔，另存单帧坐标变换、颜色及绘制辅助列表；\code{void drawRoads()}、\code{void drawRegions()} 和 \code{void drawRoadLabels()} 分别绘制道路、地域和道路标注。
