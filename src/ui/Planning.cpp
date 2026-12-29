@@ -185,7 +185,6 @@ void PlanningPage::buildMap() {
             atlas->viewport()->update();
             auto *menu = new QMenu(this);
             menu->setAttribute(Qt::WA_DeleteOnClose);
-            menu->addSection(db.name(index));
             auto endpoint = [this, index](QComboBox *field) {
                 taskGroup->button(0)->click();
                 field->setCurrentIndex(index);
