@@ -1,6 +1,7 @@
 #pragma once
 #include "Array.h"
 
+// 顶点名称以 UTF-8 字节序列保存，转换 QString 时显式传入字节长度。
 struct Region {
     Array<char> name;
     int supply = 0;
@@ -12,9 +13,11 @@ struct Region {
     template <int N>
     Region(const char (&text)[N], int amount) : Region(text, amount, N - 1) {}
 };
+// a、b 是顶点数组下标，不保存独立的稳定 ID。
 struct Road {
     int a, b, length, risk;
 };
+// 邻接项只保存相邻顶点 to 和边数组下标 edge。
 struct Arc {
     int to, edge;
 };

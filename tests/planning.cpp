@@ -13,6 +13,7 @@ int main() {
             std::exit(1);
         }
     };
+    // 扩容时验证深拷贝，移动后的原数组仍能重新使用。
     Array<Region> records(cities);
     records.push_back(records[0]);
     records[0].name[0] = 'X';
@@ -31,6 +32,7 @@ int main() {
     const int sites[]{0, 2, 3};
     auto center = plan(g, Site, 0, 0, sites);
     check(center.value == 5 && center.edges.size() == 3 && center.sites.size() == 3 && center.steps.empty(), "site comparison");
+    // 演示与普通模式的最终结果必须一致，只有回放记录不同。
     for (auto mode : {Distance, Risk, Supply, Network}) {
         auto plain = plan(g, mode, 0, 3);
         auto demo = plan(g, mode, 0, 3, {}, true);
@@ -39,6 +41,7 @@ int main() {
         for (int i = 0; i < plain.edges.size(); ++i)
             check(plain.edges[i] == demo.edges[i], "same road sequence");
     }
+    // 图的副本应保持独立，同时覆盖不连通和分量等大时的结果。
     Graph copy = g;
     g.roads.clear();
     g.build();
@@ -80,6 +83,7 @@ int main() {
     check(edited.findRoad(1, 3) == 1 && edited.findRoad(3, 0) == 2 &&
           edited.adj[1].size() == 2, "edge restoration");
 
+    // 超过堆初始容量并检查相同权值时的稳定取出顺序。
     Graph fan;
     for (int i = 0; i <= 32; ++i) fan.regions.push_back({"", 1});
     for (int i = 32; i > 0; --i) fan.roads.push_back({0, i, 1, 0});

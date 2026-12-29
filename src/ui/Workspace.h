@@ -4,6 +4,7 @@
 #include <QSvgRenderer>
 
 namespace Ui {
+// 从内嵌 SVG 生成图标，使用 SourceIn 给实际图形区域着色。
 inline QIcon lineIcon(const QString &name, const QColor &color) {
     QSvgRenderer svg(":/resources/icons/" + name + ".svg");
     QPixmap image(svg.defaultSize() * 4);
@@ -16,6 +17,7 @@ inline QIcon lineIcon(const QString &name, const QColor &color) {
     return QIcon(image);
 }
 
+// 图标随按钮选中状态和全局主题刷新。
 inline void glyph(QPushButton *button, QString icon) {
     auto update = [=] {
         auto &c = UiTheme::instance().palette();

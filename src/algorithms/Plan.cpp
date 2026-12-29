@@ -20,6 +20,7 @@ Result shortest(const Graph &g, int s, int t, bool risk, bool replay) {
         // 正常查询只在抵达终点时还原路径。
         if (replay || u == t) {
             Array<int> path;
+            // 前驱从终点方向向起点回溯，随后反转边序得到正向路径。
             for (int i = u; i != s; i = prev[i].to)
                 path.push_back(prev[i].edge);
             for (int i = 0, j = path.size() - 1; i < j; ++i, --j)
@@ -53,6 +54,7 @@ long long remainingSupply(const Graph &g, int start, int target, Array<bool> see
     queue.push_back(start);
     seen[start] = true;
     long long total = 0;
+    // 队首用递增下标模拟出队，避免反复移动数组前部元素。
     for (int head = 0; head < queue.size(); ++head) {
         int u = queue[head];
         if (u == target) continue;
@@ -129,6 +131,7 @@ Result network(const Graph &g, bool replay) {
         r.value += e.length;
         if (replay) r.steps.push_back({e.b, r.value, r.edges});
     }
+    // 无环边数达到 V-1 即表示生成树覆盖全部顶点。
     if (r.edges.size() + 1 == g.adj.size()) {
         r.vertex = 0;
         return r;
@@ -149,6 +152,7 @@ Result network(const Graph &g, bool replay) {
 // first 记录每条最短路径的首条道路，用于还原营址到各候选地的路线。
 Result site(const Graph &g, const Array<int> &candidates) {
     int n = int(g.adj.size());
+    // 距离矩阵初始为无穷大，只有自身和直接相连的顶点先获得有限距离。
     Array d(n, Array<long long>(n, INF));
     Array first(n, Array<int>(n, -1));
     for (int u = 0; u < n; ++u) {

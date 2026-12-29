@@ -24,6 +24,7 @@ Atlas::Atlas(Store &store, QWidget *parent) : QGraphicsView(parent), db(store) {
     setMinimumSize(420, 340);
     travel.setDuration(230);
     travel.setEasingCurve(QEasingCurve::OutCubic);
+    // 定位目标以扣除浮动面板后的可用区域为中心。
     connect(&travel, &QVariantAnimation::valueChanged, this, [this](const QVariant &position) {
         auto offset = viewport()->rect().marginsRemoved(overlayMargins).center() - viewport()->rect().center();
         centerOn(position.toPointF() - QPointF(offset) / transform().m11());
@@ -47,6 +48,7 @@ void Atlas::locate(int node) {
     travel.start();
 }
 
+// 适应完整布局范围，同时更新随窗口大小变化的最小缩放比例。
 void Atlas::fit() {
     locatedRoad = -1;
     minimumScale = .2;
@@ -62,6 +64,7 @@ void Atlas::setOverlayMargins(const QMargins &margins) {
     fit();
 }
 
+// 调整窗口时重新计算最小倍率；已放大的视图尽量保留原中心和倍率。
 void Atlas::resizeEvent(QResizeEvent *event) {
     bool preserve = !atMinimumZoom() && minimumScale > 0;
     auto center = mapToScene(viewport()->rect().marginsRemoved(overlayMargins).center());
@@ -99,6 +102,7 @@ void Atlas::locateRoad(int index) {
     viewport()->update();
 }
 
+// 使用可用视口尺寸计算包围盒所需倍率，限制在允许的缩放范围。
 void Atlas::frameArea(const QRectF &bounds) {
     travel.stop();
     auto area = viewport()->rect().marginsRemoved(overlayMargins);
@@ -121,6 +125,7 @@ void Atlas::wheelEvent(QWheelEvent *event) {
     event->accept();
 }
 
+// 命中范围包含顶点标记附近及实际绘制的标签区域。
 int Atlas::hit(QPointF point) const {
     for (int i = positions().size() - 1; i >= 0; --i)
         if (QLineF(point, positions()[i]).length() * transform().m11() < 15 || (i < labels.size() && labels[i].contains(point)))
@@ -128,6 +133,7 @@ int Atlas::hit(QPointF point) const {
     return -1;
 }
 
+// 由两端坐标构造显示曲线，绘制、定位与点击检测都复用此几何路径。
 QPainterPath Atlas::roadPath(int index) const {
     const auto &road = db.graph.roads[index];
     auto a = positions()[road.a], b = positions()[road.b], d = b - a;
@@ -147,6 +153,7 @@ void Atlas::mousePressEvent(QMouseEvent *event) {
     QGraphicsView::mousePressEvent(event);
 }
 
+// 先按包围盒排除远处曲线，再分段近似比较点到曲线的距离。
 int Atlas::roadAt(QPointF point) const {
     int best = -1;
     double distance = 9 / transform().m11();
@@ -171,6 +178,7 @@ int Atlas::roadAt(QPointF point) const {
     return best;
 }
 
+// 右键标记仅在同步的菜单处理期间保留，处理结束立即清除。
 void Atlas::contextMenuEvent(QContextMenuEvent *event) {
     auto point = mapToScene(event->pos());
     markedNode = hit(point);
@@ -217,6 +225,7 @@ void Atlas::leaveEvent(QEvent *event) {
     viewport()->update();
     QGraphicsView::leaveEvent(event);
 }
+// 只有未达到拖动阈值的左键操作才进入地图点选流程。
 void Atlas::mouseReleaseEvent(QMouseEvent *event) {
     QGraphicsView::mouseReleaseEvent(event);
     if (event->button() != Qt::LeftButton ||

@@ -3,6 +3,7 @@
 #include <QGraphicsView>
 #include <QVariantAnimation>
 
+// 地图视图保存显示和交互状态，业务数据由 Store 持有。
 class Atlas : public QGraphicsView {
     Q_OBJECT
     struct RenderFrame;
@@ -12,14 +13,18 @@ class Atlas : public QGraphicsView {
     qreal minimumScale = 0;
     QMargins overlayMargins;
     QPoint press;
+    // 每帧将屏幕标注范围映射回地图坐标，供鼠标命中判断复用。
     Array<QRectF> labels;
     QVariantAnimation travel;
     void frameArea(const QRectF &bounds);
+    // 临时交互标记：悬停和右击菜单目标不等同于计算结果。
     int hover = -1, markedRoad = -1, markedNode = -1;
+    // 用于当前绘制的顶点标记与高亮边下标，不作为算法输入。
     Array<int> winners, active;
     int focusNode = -1;
     Array<int> chosen, disconnected;
     int startNode = -1, endNode = -1;
+    // 搜索定位预览可取消，不创建新的道路选中业务状态。
     int locatedRoad = -1, preview = -1;
     int layer = 0, source = -1;
     bool placing = false;

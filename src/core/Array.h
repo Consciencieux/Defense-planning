@@ -7,6 +7,7 @@
 template <class T>
 class Array {
     T *items = nullptr;
+    // count 是当前有效元素数，capacity 是已分配的元素槽位数。
     int count = 0, capacity = 0;
 
     void grow() {
@@ -41,6 +42,7 @@ public:
     Array(const Array &other) : Array(other.count) {
         for (int i = 0; i < count; ++i) items[i] = other[i];
     }
+    // 移动只交换存储指针与长度；赋值借助值参数和交换统一处理复制、移动。
     Array(Array &&other) noexcept { swap(other); }
     Array &operator=(Array other) noexcept {
         swap(other);
@@ -62,6 +64,7 @@ public:
         items[count] = std::move(value);
         ++count;
     }
+    // 从尾部向后移动，避免覆盖尚未搬移的元素。
     void insertAt(int index, T value) {
         if (index < 0 || index > count) throw std::out_of_range("Array");
         grow();
@@ -73,6 +76,7 @@ public:
         if (empty()) throw std::out_of_range("Array");
         items[--count] = T{};
     }
+    // 删除后保持其余元素的相对顺序，后续下标统一前移。
     void removeAt(int i) {
         if (i < 0 || i >= count) throw std::out_of_range("Array");
         for (; i + 1 < count; ++i) items[i] = std::move(items[i + 1]);

@@ -47,6 +47,7 @@ PlanningMap::PlanningMap(Store &store, QWidget *parent) : QWidget(parent), db(st
     hintCard->hide();
 }
 
+// 按钮文本、菜单选中状态与 Atlas 图层通过同一入口同步。
 void PlanningMap::setLayer(int layer) {
     layerOptions[layer]->setChecked(true);
     mapDisplay->setText(layerOptions[layer]->text());
@@ -122,6 +123,7 @@ void PlanningMap::resizeEvent(QResizeEvent *) {
     hintCard->move(370, 18);
 }
 
+// 搜索模型分别保存显示名称、实际数组下标、对象类型及检索关键词。
 void PlanningMap::refreshSearch() {
     searchModel->clear();
     auto add = [this](const QString &name, int index, bool road, const QString &keywords) {

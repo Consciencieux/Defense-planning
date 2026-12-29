@@ -5,6 +5,7 @@
 
 enum class PlanningTask { Routes, Roads, Sites };
 
+// 任务面板维护控件和显示状态，通过信号向 PlanningPage 提交用户操作。
 class PlanningPanel : public QFrame {
     Q_OBJECT
     QVBoxLayout *railLayout;

@@ -1,6 +1,7 @@
 #include "ui/Editor.h"
 #include "Planning.h"
 
+// 新增和编辑共用表单，在保存前检查名称及输入约束。
 bool PlanningPage::editRegion(int row, QPointF location) {
     const bool create = row < 0;
     Editor dialog(this, create ? "新增地域" : "编辑地域");
@@ -49,6 +50,7 @@ bool PlanningPage::removeMapRecord(int node, int road) {
     return saved(this, node >= 0 ? db.removeRegion(node, event) : db.removeRoad(road, event));
 }
 
+// 移动撤销、重做操作使用同一份位置历史。
 void PlanningPage::bindEditing() {
     auto *undo = new QShortcut(QKeySequence::Undo, this);
     connect(undo, &QShortcut::activated, this, [this] {
@@ -66,6 +68,7 @@ void PlanningPage::bindEditing() {
     connect(atlas, &Atlas::context, this, &PlanningPage::mapMenu);
 }
 
+// 先校验本次交互是否选择了合法的第二个顶点，再进入编辑表单。
 void PlanningPage::finishRoad(int index) {
     int source = atlas->connectionSource();
     if (source == index) return setMapHint("请选择另一个地域");
@@ -84,6 +87,7 @@ void PlanningPage::cancelConnection() {
     setMapHint("");
 }
 
+// 根据命中类型决定菜单入口；回放及未完成编辑操作不进入其他编辑流程。
 void PlanningPage::mapMenu(int node, int road, QPointF point, QPoint global) {
     if (panel->playbackOpen()) return;
     if (connecting()) {
@@ -140,6 +144,7 @@ bool PlanningPage::moveRegion(int node, QPointF target) {
     return true;
 }
 
+// 限制摆放位置并排除与现有标记过近的情况；移位成功才追加撤销记录。
 void PlanningPage::placeAt(QPointF point) {
     const auto bounds = Atlas::layoutBounds().adjusted(46, 28, -46, -28);
     QPointF location(qBound(bounds.left(), point.x(), bounds.right()),

@@ -1,6 +1,7 @@
 #pragma once
 #include <QtWidgets>
 
+// 基础控件按 objectName 接入统一样式，具体功能由调用方连接信号。
 namespace Ui {
 inline QPushButton *button(const QString &text, const QString &objectName = {}) {
     auto *b = new QPushButton(text);

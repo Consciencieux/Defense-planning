@@ -4,6 +4,7 @@
 // 权值相同时先取编号小的元素，保持规划结果和回放顺序稳定。
 class MinHeap {
 public:
+    // index 可表示顶点或边下标，weight 决定取出顺序。
     struct Entry {
         long long weight;
         int index;
@@ -13,6 +14,7 @@ private:
     static bool less(Entry a, Entry b) {
         return a.weight < b.weight || (a.weight == b.weight && a.index < b.index);
     }
+    // 零基数组按层存储二叉堆；父节点下标 (i-1)/2，左右子节点 2i+1、2i+2。
     Array<Entry> entries;
 
 public:

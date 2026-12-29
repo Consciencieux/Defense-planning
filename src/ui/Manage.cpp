@@ -160,6 +160,7 @@ void ManagementPage::bindActions() {
         connect(accountFilter, QOverload<int>::of(&QComboBox::currentIndexChanged), this, refilter);
 }
 
+// 表格行经过筛选，不能把当前可见行号直接当作存储记录下标。
 int ManagementPage::selectedRecord() const {
     auto *cell = table->item(table->currentRow(), 0);
     return cell && cell->isSelected() ? cell->data(Qt::UserRole).toInt() : -1;
@@ -171,10 +172,12 @@ void ManagementPage::updateActions() {
     removeButton->setVisible(selected);
 }
 
+// 外部数据改变可能使数组下标移动，因此刷新时清除旧选择。
 void ManagementPage::refresh() {
     refreshTable(-1);
 }
 
+// 筛选仅重建可见行；每行首个单元格的 UserRole 保存原记录下标。
 void ManagementPage::refreshTable(int selected) {
     const QSignalBlocker block(table);
     table->setRowCount(0);
@@ -248,6 +251,7 @@ void ManagementPage::removeCurrent() {
     }
 }
 
+// row 为 -1 时新增账号；编辑时允许密码留空，保留原密码摘要。
 bool ManagementPage::editUser(int row) {
     const bool create = row < 0;
     Editor dialog(this, create ? "新增研究员" : "编辑研究员");
@@ -298,6 +302,7 @@ bool ManagementPage::editUser(int row) {
     return dialog.exec() == QDialog::Accepted;
 }
 
+// 时间、账号已由日志记录决定，弹窗仅提供操作内容的编辑。
 bool ManagementPage::editLog(int row) {
     Editor dialog(this, "编辑日志", db.logs[row].time + "  " + db.logs[row].account);
     auto *event = new QPlainTextEdit;

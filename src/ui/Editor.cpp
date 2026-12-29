@@ -6,6 +6,7 @@ bool saved(QWidget *parent, const QString &error) {
     return false;
 }
 
+// 默认动作是取消，只有明确点击删除才返回成功。
 bool confirmDelete(QWidget *parent, const QString &message) {
     QMessageBox box(QMessageBox::Warning, "确认删除", message, QMessageBox::NoButton, parent);
     auto *remove = box.addButton("删除", QMessageBox::AcceptRole);
@@ -53,6 +54,7 @@ Editor::Editor(QWidget *parent, const QString &title, const QString &subtitle) :
     QObject::connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
 }
 
+// 将同一个错误提示移动到出错字段下方，避免多处重复提示。
 void Editor::fail(QWidget *invalid, const QString &reason) {
     disconnect(clearError);
     if (form->indexOf(error) >= 0) delete form->takeRow(error).fieldItem;

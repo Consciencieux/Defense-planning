@@ -85,6 +85,7 @@ void PlanningPage::resizeEvent(QResizeEvent *) {
     panel->setCompact(height() < 720);
 }
 
+// 搜索只定位显示对象，不改变任务的输入条件。
 void PlanningPage::locateSearchResult(int index, bool road) {
     atlas->clearPreview();
     if (road) {
@@ -181,6 +182,7 @@ void PlanningPage::refresh(bool record) {
     showResult(error, record);
 }
 
+// 统一处理有效结果、错误反馈及是否写入操作日志。
 void PlanningPage::showResult(QString error, bool record) {
     const auto mode = currentMode();
     const bool valid = answers[mode].vertex >= 0;
@@ -285,6 +287,7 @@ void PlanningPage::logResult() {
     if (auto error = db.save(event); !error.isEmpty()) QMessageBox::warning(this, "保存失败", error);
 }
 
+// 数据结构变化后更新搜索索引与下拉选项，清理旧下标对应的结果和移动记录。
 void PlanningPage::resetMap(int removed) {
     cancelConnection();
     map->refreshSearch();
@@ -300,6 +303,7 @@ void PlanningPage::resetMap(int removed) {
     refresh(false);
 }
 
+// 起终点变化只使三种路径查询的缓存失效。
 void PlanningPage::clearRoutes() {
     answers[Distance] = answers[Risk] = answers[Supply] = {};
 }
@@ -312,6 +316,7 @@ void PlanningPage::routeInputsChanged() {
     refresh(true);
 }
 
+// 取消优先处理当前编辑、回放或计算，再处理搜索定位预览。
 void PlanningPage::cancelAction() {
     if (connecting())
         cancelConnection();

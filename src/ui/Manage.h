@@ -5,6 +5,7 @@
 enum Kind { Users,
             Logs };
 
+// 研究员账号与日志管理共用表格、检索、编辑入口及空状态。
 class ManagementPage : public QWidget {
     Q_OBJECT
     Store &db;

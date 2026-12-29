@@ -109,6 +109,7 @@ void PlanningPanel::buildRouteInputs(QVBoxLayout *side) {
     Ui::glyph(swap, "swap");
     swap->setFixedSize(30, 30);
     fields->addWidget(swap);
+    // 阻断两次下拉框变化信号，交换完成后只触发一次输入更新。
     connect(swap, &QPushButton::clicked, this, [this] {
         QSignalBlocker a(from), b(to);
         int start = from->currentIndex();
@@ -132,6 +133,7 @@ void PlanningPanel::buildRouteInputs(QVBoxLayout *side) {
         segments->addWidget(button, 1);
     }
     connect(conditions, &QButtonGroup::idClicked, this, [this](int id) { emit routeChanged(Mode(id)); });
+    // 动态属性改变后重新应用局部样式，使分段控件与当前主题一致。
     auto syncSegmentTheme = [routes] {
         const bool dark = UiTheme::instance().dark();
         routes->setProperty("darkTheme", dark);
@@ -165,6 +167,7 @@ void PlanningPanel::buildMetrics(QVBoxLayout *side) {
     side->addWidget(metrics);
 }
 
+// 不同任务复用同一组指标控件，多余列隐藏并取消占位。
 void PlanningPanel::showMetrics(std::initializer_list<std::pair<QString, QString>> items) {
     auto *grid = static_cast<QGridLayout *>(metrics->layout());
     int i = 0;
@@ -215,6 +218,7 @@ void PlanningPanel::setEndpoint(bool start, int index) {
     (start ? from : to)->setCurrentIndex(index);
 }
 
+// 重建候选列表时保留有效选择；删除项及其后的下标相应调整。
 void PlanningPanel::refreshRegions(const QStringList &names, int removed) {
     for (auto *combo : {from, to}) {
         const QSignalBlocker block(combo);
@@ -268,6 +272,7 @@ void PlanningPanel::setPlaying(bool playing) {
     play->setText(playing ? "暂停" : shownMode == Site ? "自动切换" : "回放");
 }
 
+// 程序更新进度条时阻断信号，避免再次触发当前帧的计算显示。
 void PlanningPanel::showFrame(int index, int count, const QString &text) {
     const QSignalBlocker block(scrubber);
     scrubber->setRange(0, count - 1);

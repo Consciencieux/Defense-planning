@@ -44,6 +44,7 @@ LoginDialog::LoginDialog(Store &store, Store &demo, QWidget *parent) : QDialog(p
     submit->setFixedHeight(34);
     submit->setDefault(true);
     form->addWidget(submit);
+    // 账号密码输入只校验正式数据；演示按钮独立进入指定演示角色。
     connect(submit, &QPushButton::clicked, this, [this] { enter(db); });
     form->addSpacing(12);
     form->addWidget(Ui::hairline());
@@ -83,6 +84,7 @@ void LoginDialog::enter(Store &store) {
     accept();
 }
 
+// 退出角色工作区时清空输入与错误提示，不重建 Store。
 void LoginDialog::reset() {
     active = nullptr;
     reveal->setChecked(false);

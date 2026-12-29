@@ -5,6 +5,7 @@
 bool saved(QWidget *parent, const QString &error);
 bool confirmDelete(QWidget *parent, const QString &message);
 
+// 共用表单、输入校验反馈和保存入口，由调用方负责业务字段与写入。
 class Editor : public QDialog {
     QLabel *error = Ui::label("", "error");
     QMetaObject::Connection clearError;

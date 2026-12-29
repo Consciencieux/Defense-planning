@@ -2,9 +2,11 @@
 #include <QPasswordDigestor>
 #include <QtCore>
 
+// 使用系统应用数据目录，存档独立于程序包和工作目录。
 static QString path() {
     return QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/dazhou.json";
 }
+// 用 PBKDF2-SHA256 将密码与随机盐派生为定长摘要，用于登录比对。
 static QString digest(QString password, QString salt) {
     return QString::fromLatin1(QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256, password.toUtf8(),
                                                                   salt.toUtf8(), 120000, 32)
@@ -25,6 +27,7 @@ bool Store::login(QString id, QString password) {
     return false;
 }
 QString Store::load() {
+    // 演示始终从资源文件初始化；正式环境仅在没有本地存档时读取资源。
     bool fresh = demo || !QFile::exists(path());
     QFile file(fresh ? ":/data/atlas.json" : path());
     if (!file.open(QIODevice::ReadOnly)) return file.errorString();
@@ -47,6 +50,7 @@ QString Store::load() {
             return error;
         graph.roads.push_back(e);
     }
+    // 边数组加载完毕后生成邻接表，再检查同一对顶点是否有重复边。
     graph.build();
     Array<int> seen(positions.size(), -1);
     for (int i = 0; i < graph.adj.size(); ++i)
@@ -81,6 +85,7 @@ QString Store::load() {
 QString Store::save(QString event) {
     if (!event.isEmpty())
         logs.insertAt(0, {QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss"), account, event});
+    // 演示仍记录本次操作，但只修改内存，不写正式文件。
     if (demo) return {};
     QJsonArray regions, roads, accounts, history;
     for (int i = 0; i < positions.size(); ++i) {
@@ -95,6 +100,7 @@ QString Store::save(QString event) {
         history.append(QJsonObject{{"time", l.time}, {"account", l.account}, {"event", l.event}});
     QJsonDocument doc(QJsonObject{{"regions", regions}, {"roads", roads}, {"users", accounts}, {"logs", history}});
     QDir().mkpath(QFileInfo(path()).absolutePath());
+    // QSaveFile 先写临时文件，commit 成功后再替换旧文件。
     QSaveFile f(path());
     auto bytes = doc.toJson();
     if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit()) {
@@ -104,6 +110,7 @@ QString Store::save(QString event) {
     return {};
 }
 
+// 修改后立即保存；失败时撤销新增或恢复原记录，保持内存与旧存档一致。
 QString Store::saveRegion(int row, Region region, QPointF location, const QString &event) {
     Region old{};
     if (row < 0)
@@ -135,6 +142,7 @@ QString Store::removeRegion(int row, const QString &event) {
     return error;
 }
 
+// 边修改由 Graph 管理邻接关系，Store 仅负责保存及失败时恢复原边。
 QString Store::saveRoad(int row, Road road, const QString &event) {
     Road old = row < 0 ? Road{} : graph.roads[row];
     graph.setRoad(row, road);
@@ -156,6 +164,7 @@ QString Store::removeRoad(int row, const QString &event) {
     return error;
 }
 
+// 移动坐标不改变图的连边与权值。
 QString Store::moveRegion(int row, QPointF location) {
     std::swap(positions[row], location);
     QString error = save("移动地域 " + name(row));
@@ -186,6 +195,7 @@ QString Store::removeUser(int row, const QString &event) {
     return error;
 }
 
+// 日志编辑仅修改操作内容；保存时不再生成一条操作日志。
 QString Store::editLog(int row, QString text) {
     logs[row].event.swap(text);
     QString error = save({});

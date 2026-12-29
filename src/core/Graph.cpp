@@ -1,5 +1,6 @@
 #include "Graph.h"
 
+// 无向边按两端无序查找；编辑时 except 排除当前记录。
 int Graph::findRoad(int a, int b, int except) const {
     for (int i = 0; i < roads.size(); ++i) {
         if (i == except) continue;
@@ -41,6 +42,7 @@ void Graph::removeRegion(int row) {
     build();
 }
 
+// 修改端点或调整边数组后统一重建邻接表，不单独修改两方向的邻接项。
 void Graph::setRoad(int row, Road road) {
     if (row < 0)
         roads.push_back(road);

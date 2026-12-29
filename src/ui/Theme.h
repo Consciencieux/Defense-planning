@@ -1,6 +1,7 @@
 #pragma once
 #include <QtWidgets>
 
+// 按用途定义颜色，Qt 样式表、原生色板和自绘组件复用同一组值。
 struct ThemePalette {
     QColor bgCanvas, bgPanel, bgTrack, bgInput;
     QColor borderSubtle, borderStrong, borderFocus, textPrimary, textMuted;
@@ -9,6 +10,7 @@ struct ThemePalette {
     QColor bgHover, bgSelected;
 };
 
+// 全局主题控制器通过 changed 通知需要重绘的控件。
 class UiTheme : public QObject {
     Q_OBJECT
     ThemePalette colors;

@@ -2,7 +2,7 @@
 #include "ui/Theme.h"
 #include <QtWidgets>
 
-// Rendering data is rebuilt for the current frame; Atlas owns interaction and hit-test state.
+// 绘制所需数据每帧重建，Atlas 保管持续的交互状态和命中区域。
 struct Atlas::RenderFrame {
     Atlas &atlas;
     QPainter &p;
@@ -50,6 +50,7 @@ struct Atlas::RenderFrame {
         }
         for (const auto &line : lines)
             stroke(line, road, 3.3);
+        // 定位与菜单反馈先于结果线绘制；重合时加宽外沿，保留结果线本身。
         constexpr qreal routeBorderWidth = 8;
         for (int index : {atlas.locatedRoad, atlas.markedRoad}) {
             if (index < 0 || index >= int(lines.size())) continue;
@@ -75,7 +76,7 @@ struct Atlas::RenderFrame {
     QRectF regionLabelBounds(int i, QPointF at, double half, double h, bool pin) const {
         QRectF best;
         double lowest = 1e9;
-        // Keep the name out of all incident roads, favoring above and below the point.
+        // 优先选择顶点上下方的标注位置，并减少与邻接曲线和已有标注的重叠。
         for (auto delta : {QPointF(0, -h - (pin ? 39 : 11)), QPointF(0, h + 12), QPointF(half + 14, 0),
                            QPointF(-half - 14, 0), QPointF(half + 10, h + 5), QPointF(-half - 10, h + 5),
                            QPointF(half + 12, -h - 6), QPointF(-half - 12, -h - 6)}) {
@@ -99,7 +100,7 @@ struct Atlas::RenderFrame {
     }
 
     void drawRegions() {
-        // Markers and type are placed in screen space.
+        // 标记和文字在屏幕坐标系中绘制，不随地图倍率改变字号。
         p.setRenderHint(QPainter::TextAntialiasing, true);
         atlas.labels = Array<QRectF>(atlas.positions().size());
         for (int i = 0; i < atlas.positions().size(); ++i)
@@ -167,6 +168,7 @@ struct Atlas::RenderFrame {
         }
     }
 
+    // 道路标注复用地域标注的占位信息，遇到重叠则不绘制该标注。
     void drawRoadLabels() {
         const auto scale = atlas.transform().m11();
         QFont font = QApplication::font();
@@ -198,6 +200,7 @@ struct Atlas::RenderFrame {
     }
 };
 
+// 底图使用地图坐标，标注与线宽使用屏幕坐标；每帧保持绘制顺序。
 void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
     auto &p = *painter;
     const bool dark = UiTheme::instance().dark();

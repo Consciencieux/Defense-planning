@@ -1,6 +1,7 @@
 #include "Theme.h"
 
 namespace {
+// 自绘下拉选项，使悬停、选中和文本省略使用统一主题。
 class ComboDelegate : public QStyledItemDelegate {
 public:
     using QStyledItemDelegate::QStyledItemDelegate;
@@ -77,6 +78,7 @@ UiTheme::UiTheme() {
     if (qApp) qApp->installEventFilter(this);
 }
 
+// 控件样式初始化时处理新建立的下拉框和弹出窗口。
 bool UiTheme::eventFilter(QObject *watched, QEvent *event) {
     if (event->type() == QEvent::Polish) {
         if (auto *combo = qobject_cast<QComboBox *>(watched)) styleComboView(combo);
@@ -105,6 +107,7 @@ void UiTheme::setDark(bool dark) {
     if (dark != darkMode) apply(dark);
 }
 
+// 将主题色和资源路径代入 QSS 模板，再同步应用色板和自绘控件。
 void UiTheme::apply(bool dark) {
     darkMode = dark;
     colors = dark ? darkPalette() : lightPalette();

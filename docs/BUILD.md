@@ -28,7 +28,7 @@ codesign --force --deep --sign - build/release/Dazhou.app
 
 ```powershell
 $qt = "C:/Qt/6.12.1/msvc2022_64"
-cmake -S . -B build -A x64 -DCMAKE_PREFIX_PATH="$qt"
+cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$qt"
 cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure
 & "$qt/bin/windeployqt.exe" --release build/Release/Dazhou.exe
@@ -53,9 +53,9 @@ cmake --install build --prefix "$PWD/build/release"
 
 ## VS Code
 
-仓库的 `.vscode` 只保存可跨机器共用的设置。工程的 CMake 配置会导出 `build/compile_commands.json`，C/C++ 扩展从这里读取当前机器的 Qt 头文件、库路径和编译宏，不依赖手写的 Homebrew 或本机安装路径。首次打开项目，或删除过 `build` 目录后，先执行一次上面的 CMake 配置和构建，再在 VS Code 中执行 `Developer: Reload Window`。
+安装仓库推荐的 CMake Tools 与 C/C++ 扩展，执行 CMake: Configure。C/C++ 扩展通过 CMake Tools 获取当前编译配置；Makefile 和 Ninja 生成器还会导出 `build/compile_commands.json`，Visual Studio 生成器则不生成该文件。
 
-如果问题面板仍显示找不到 Qt 头文件，检查 `build/compile_commands.json` 是否存在，并执行 `C/C++: Reset IntelliSense Database`。也可以安装 CMake Tools，在 C/C++ 扩展中使用 CMake 配置提供器；它和编译数据库都是读取 `CMakeLists.txt` 的当前配置，不需要复制本机路径。终端中的编译错误不由此配置解决，需要先检查 Qt 安装路径与 CMake 配置。
+若提示找不到 Qt 头文件，先确认 CMake 配置成功，再执行 C/C++: Reset IntelliSense Database 或 Developer: Reload Window。
 
 ## 常见构建错误
 
@@ -71,11 +71,11 @@ cmake --install build --prefix "$PWD/build/release"
 
 GitHub Actions 的 [Release 工作流](../.github/workflows/release.yml) 负责 macOS ARM64、Windows x64 和 Linux x64 的编译、测试和 Qt 运行库打包。手动运行工作流只生成构建产物，不发布。
 
-发布前将本次 `Unreleased` 内容归档到 `## X.Y.Z`，顶部保留空的 `Unreleased`，提交并推送到 `main`，再创建并推送对应标签：
+发布前将[更新记录](../CHANGELOG.md)中本次 `Unreleased` 内容归档到 `## X.Y.Z`，顶部保留空的 `Unreleased`。提交并推送后，在 `main` 的发布提交上创建并推送对应标签：
 
 ```sh
 git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin vX.Y.Z
 ```
 
-工作流核对标签及对应更新记录，全部平台构建和测试通过后自动创建 Release，附上各平台压缩包和 SHA256SUMS.txt。macOS 包使用 ad hoc 签名，未经 Apple 公证；Windows 包未进行代码签名。
+工作流检查标签是否位于 main 历史上及对应更新记录是否非空。全部平台构建、测试与部署检查通过后自动发布各平台压缩包及 `SHA256SUMS.txt`，包内附项目和 Qt 运行库的许可证。macOS 包使用 ad hoc 签名，未经 Apple 公证；Windows 包未进行代码签名。

@@ -39,6 +39,7 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
         menu->setMinimumWidth(qMax(156, account->width()));
         menu->popup(account->mapToGlobal(QPoint(0, -menu->sizeHint().height() - 8)));
     });
+    // 管理员与研究员工作区分别构建，账号菜单由窗口层统一管理。
     if (db.admin) {
         auto *rail = new QFrame;
         rail->setObjectName("adminRail");
@@ -68,6 +69,7 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
         auto *logs = new ManagementPage(db, Logs);
         stack->addWidget(users);
         stack->addWidget(logs);
+        // 修改账号可能新增日志，刷新日志表以避免显示过期记录。
         connect(users, &ManagementPage::changed, logs, &ManagementPage::refresh);
         side->addStretch();
         side->addWidget(Ui::hairline());
@@ -96,6 +98,7 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
     }
 }
 
+// Esc 交给当前页面取消交互，不采用 QDialog 默认的关闭行为。
 void Window::keyPressEvent(QKeyEvent *event) {
     if (event->key() == Qt::Key_Escape) {
         auto *page = findChild<PlanningPage *>();

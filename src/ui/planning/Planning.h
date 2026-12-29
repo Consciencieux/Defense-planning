@@ -6,6 +6,7 @@
 #include <QtWidgets>
 #include <thread>
 
+// 连接任务面板、地图与算法模块，统一管理查询、结果和回放。
 class PlanningPage : public QWidget {
     Q_OBJECT
     Store &db;
@@ -13,6 +14,7 @@ class PlanningPage : public QWidget {
     Atlas *atlas;
     PlanningPanel *panel;
     Array<bool> candidates;
+    // 按 Mode 下标缓存各类结果，输入或拓扑变化时使相关缓存失效。
     Result answers[5];
     QTimer timer;
     bool busy = false;
@@ -22,6 +24,7 @@ class PlanningPage : public QWidget {
         int node;
         QPointF before, after;
     };
+    // 移动记录保存前后坐标；cursor 将已执行记录与可重做记录分开。
     Array<Move> moves;
     int cursor = 0;
     std::jthread worker;
