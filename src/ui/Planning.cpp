@@ -4,13 +4,13 @@
 #include <algorithm>
 
 namespace {
-const QStringList objectives{"最短里程", "最低危险", "最多补给", "建设总里程", "距离总和"};
-const QStringList units{" 里", "", " 份", " 里", " 里"};
-const QStringList methods{"Dijkstra", "Dijkstra", "回溯搜索", "Kruskal", "Floyd"};
+const QString objectives[]{"最短里程", "最低危险", "最多补给", "建设总里程", "距离总和"};
+const QString units[]{" 里", "", " 份", " 里", " 里"};
+const QString methods[]{"Dijkstra", "Dijkstra", "回溯搜索", "Kruskal", "Floyd"};
 struct Totals {
     long long length = 0, risk = 0, supply = 0;
 };
-Totals totals(const Graph &g, int node, const std::vector<int> &edges) {
+Totals totals(const Graph &g, int node, const Array<int> &edges) {
     Totals t;
     t.supply = g.regions[node].supply;
     for (int e : edges) {
@@ -35,7 +35,8 @@ class EndpointRail : public QWidget {
         p.setBrush(c.endMarker);
         p.setPen(Qt::NoPen);
         p.drawEllipse(QPointF(9, height() - 19), 5, 5);
-        p.drawPolygon(QPolygonF{{5., height() - 16.}, {13., height() - 16.}, {9., height() - 10.}});
+        const QPointF arrow[]{{5., height() - 16.}, {13., height() - 16.}, {9., height() - 10.}};
+        p.drawPolygon(arrow, 3);
     }
 };
 } // namespace
@@ -101,12 +102,18 @@ void PlanningPage::buildMap() {
     });
     layers->addWidget(mapSearch);
     Ui::focusSearch(this, mapSearch);
-    auto *undo = moves.createUndoAction(this);
-    undo->setShortcut(QKeySequence::Undo);
-    addAction(undo);
-    auto *redo = moves.createRedoAction(this);
-    redo->setShortcut(QKeySequence::Redo);
-    addAction(redo);
+    auto *undo = new QShortcut(QKeySequence::Undo, this);
+    connect(undo, &QShortcut::activated, this, [this] {
+        if (!cursor) return;
+        const auto &move = moves[cursor - 1];
+        if (moveRegion(move.node, move.before)) --cursor;
+    });
+    auto *redo = new QShortcut(QKeySequence::Redo, this);
+    connect(redo, &QShortcut::activated, this, [this] {
+        if (cursor == moves.size()) return;
+        const auto &move = moves[cursor];
+        if (moveRegion(move.node, move.after)) ++cursor;
+    });
 
     auto *display = Ui::button("路网", "iconButton");
     display->setObjectName("mapDisplay");
@@ -115,8 +122,8 @@ void PlanningPage::buildMap() {
     Ui::glyph(display, Ui::LineIcon::Layers);
     auto *menu = new QMenu(display);
     auto *layersGroup = new QActionGroup(menu);
-    const QStringList labels{"路网", "里程", "危险值", "补给"};
-    for (int i = 0; i < labels.size(); ++i) {
+    const QString labels[]{"路网", "里程", "危险值", "补给"};
+    for (int i = 0; i < std::size(labels); ++i) {
         auto *action = menu->addAction(labels[i]);
         layersGroup->addAction(action);
         action->setCheckable(true);
@@ -176,7 +183,7 @@ void PlanningPage::buildMap() {
         }
         if (toggle->isChecked()) return;
         if (task() == 2) {
-            if (!candidates.remove(index)) candidates.insert(index);
+            candidates[index] = !candidates[index];
             refresh(false);
         } else if (task() == 1 && atlas->disconnected.contains(index)) {
             connectFrom(index);
@@ -291,7 +298,7 @@ void PlanningPage::buildSide(QVBoxLayout *side) {
     metrics = new QWidget;
     auto *numbers = new QGridLayout(metrics);
     numbers->setContentsMargins(0, 3, 0, 3);
-    const QStringList labels{"里程", "危险值", "补给"};
+    const QString labels[]{"里程", "危险值", "补给"};
     for (int i = 0; i < 3; ++i) {
         numbers->addWidget(Ui::label(labels[i], "muted"), 0, i, Qt::AlignCenter);
         value[i] = Ui::label("", "optionValue");
@@ -404,15 +411,11 @@ void PlanningPage::refresh(bool record) {
         return;
     }
     if (mode == Site) {
-        std::vector<int> ids;
-        for (int i = 0; i < db.positions.size(); ++i)
-            if (candidates.contains(i)) {
-                ids.push_back(i);
-                atlas->chosen << i;
-            }
+        for (int i = 0; i < candidates.size(); ++i)
+            if (candidates[i]) atlas->chosen.push_back(i);
         answers[Site] = {};
-        if (ids.size() >= 2) {
-            answers[Site] = plan(db.graph, Site, 0, 0, ids);
+        if (atlas->chosen.size() >= 2) {
+            answers[Site] = plan(db.graph, Site, 0, 0, atlas->chosen);
             if (answers[Site].vertex < 0) error = "候选地域之间不可达，请检查道路连接。";
         }
     } else if (mode == Network) {
@@ -483,7 +486,7 @@ void PlanningPage::render(int frame) {
     cancelSearch->setVisible(busy);
     if (mode <= Supply) option[mode]->setChecked(true);
     title->setVisible(valid && (!final || mode > Supply));
-    summary->setVisible(mode == Site && !db.positions.empty() && (valid || candidates.size() < 2));
+    summary->setVisible(mode == Site && !db.positions.empty() && (valid || atlas->chosen.size() < 2));
     toggle->setVisible(db.demo && valid && !result.steps.empty());
     if (!valid) {
         if (mode == Site) summary->setText("在地图上选择至少两个候选地。");
@@ -494,9 +497,9 @@ void PlanningPage::render(int frame) {
     if (mode == Site) {
         if (final) {
             for (const auto &entry : result.steps)
-                if (entry.value == result.value) atlas->winners << entry.vertex;
+                if (entry.value == result.value) atlas->winners.push_back(entry.vertex);
             if (atlas->winners.size() > 1) atlas->active.clear();
-        } else atlas->winners << step.vertex;
+        } else atlas->winners.push_back(step.vertex);
     } else if (!final && mode != Network) atlas->focusNode = step.vertex;
     if (!final) {
         QSignalBlocker block(scrubber);
@@ -543,7 +546,7 @@ void PlanningPage::mapMenu(int node, int road, QPointF point, QPoint global) {
         return;
     }
     QMenu menu(this);
-    if (task() == 2 && candidates.contains(node) && answers[Site].vertex >= 0) {
+    if (task() == 2 && node >= 0 && candidates[node] && answers[Site].vertex >= 0) {
         menu.addAction("查看此处设营方案", this, [this, node] { compareSite(node); });
         menu.addSeparator();
     }
@@ -579,11 +582,12 @@ void PlanningPage::resetMap(int removed) {
     cancelConnection();
     refreshSearch();
     moves.clear();
-    answers = {};
+    cursor = 0;
+    for (auto &answer : answers) answer = {};
     auto previous = [removed](int i) { return i + (removed >= 0 && i >= removed); };
     int start = from->currentIndex(), end = to->currentIndex();
-    auto selected = candidates;
-    candidates.clear();
+    auto selected = std::move(candidates);
+    candidates = Array<bool>(db.positions.size());
     int oldCount = from->count();
     QSignalBlocker a(from), b(to);
     from->clear();
@@ -596,7 +600,7 @@ void PlanningPage::resetMap(int removed) {
         int old = previous(i);
         if (old == start) from->setCurrentIndex(i);
         if (old == end) to->setCurrentIndex(i);
-        if (oldCount ? selected.contains(old) : db.demo && i < 5) candidates.insert(i);
+        candidates[i] = oldCount ? old < selected.size() && selected[old] : db.demo && i < 5;
     }
     if (db.demo && !oldCount) {
         from->setCurrentIndex(0);
@@ -645,29 +649,16 @@ void PlanningPage::beginPlace(int node) {
     setMapHint(node >= 0 ? "选择新位置" : "在地图上选点");
 }
 
-namespace {
-class MoveRegion : public QUndoCommand {
-    Store &db;
-    Atlas *atlas;
-    int node;
-    QPointF before, after;
-    void apply(QPointF target) {
-        Store data = db;
-        data.positions[node] = target;
-        auto error = db.commit(std::move(data), "移动地域 " + db.name(node));
-        if (!error.isEmpty()) {
-            setObsolete(true);
-            QMessageBox::warning(atlas, "保存失败", error);
-            return;
-        }
-        atlas->viewport()->update();
+bool PlanningPage::moveRegion(int node, QPointF target) {
+    Store data = db;
+    data.positions[node] = target;
+    auto error = db.commit(std::move(data), "移动地域 " + db.name(node));
+    if (!error.isEmpty()) {
+        QMessageBox::warning(atlas, "保存失败", error);
+        return false;
     }
-  public:
-    MoveRegion(Store &store, Atlas *map, int index, QPointF point)
-        : db(store), atlas(map), node(index), before(store.positions[index]), after(point) {}
-    void undo() override { apply(before); }
-    void redo() override { apply(after); }
-};
+    atlas->viewport()->update();
+    return true;
 }
 
 void PlanningPage::placeAt(QPointF point) {
@@ -685,7 +676,11 @@ void PlanningPage::placeAt(QPointF point) {
     int node = moving;
     cancelConnection();
     if (node >= 0) {
-        if (location != db.positions[node]) moves.push(new MoveRegion(db, atlas, node, location));
+        const QPointF before = db.positions[node];
+        if (location == before || !moveRegion(node, location)) return;
+        while (moves.size() > cursor) moves.pop_back();
+        moves.push_back({node, before, location});
+        ++cursor;
     } else if (editRecord(this, db, Regions, -1, location)) {
         resetMap();
     }
@@ -712,25 +707,26 @@ void PlanningPage::refreshSearch() {
 }
 
 void PlanningPage::showComponents() {
-    QSet<int> visited;
-    QList<QList<int>> groups;
+    Array<bool> visited(db.positions.size());
+    Array<Array<int>> groups;
     for (int i = 0; i < db.positions.size(); ++i) {
-        if (visited.contains(i)) continue;
-        QList<int> nodes{i};
-        visited.insert(i);
+        if (visited[i]) continue;
+        Array<int> nodes{i};
+        visited[i] = true;
         for (int k = 0; k < nodes.size(); ++k)
             for (auto arc : db.graph.adj[nodes[k]])
-                if (!visited.contains(arc.to)) {
-                    visited.insert(arc.to);
-                    nodes << arc.to;
+                if (!visited[arc.to]) {
+                    visited[arc.to] = true;
+                    nodes.push_back(arc.to);
                 }
-        groups.append(nodes);
+        groups.push_back(std::move(nodes));
     }
-    std::stable_sort(groups.begin(), groups.end(), [](auto &a, auto &b) { return a.size() > b.size(); });
+    int largest = 0;
     for (int i = 1; i < groups.size(); ++i)
-        for (int node : groups[i]) {
-            atlas->disconnected << node;
-        }
+        if (groups[i].size() > groups[largest].size()) largest = i;
+    for (int i = 0; i < groups.size(); ++i)
+        if (i != largest)
+            for (int node : groups[i]) atlas->disconnected.push_back(node);
     atlas->viewport()->update();
 }
 

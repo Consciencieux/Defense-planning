@@ -22,8 +22,22 @@ int main() {
     check(plan(g, Network, 0, 0).value == 4, "tree");
     auto center = plan(g, Site, 0, 0, {0, 2, 3});
     check(center.value == 5 && center.edges.size() == 3, "site");
+    Graph copy = g;
     g.roads.clear();
     g.build();
     for (auto m : {Distance, Risk, Supply, Network, Site})
         check(plan(g, m, 0, 3, {0, 3}).vertex == -1, "disconnected");
+    check(plan(copy, Distance, 0, 3).value == 2, "independent graph snapshot");
+
+    Graph fan;
+    for (int i = 0; i <= 32; ++i) fan.regions.push_back({"", 1});
+    for (int i = 32; i > 0; --i) fan.roads.push_back({0, i, 1, 0});
+    fan.build();
+    auto route = plan(fan, Distance, 0, 32);
+    auto tree = plan(fan, Network, 0, 0);
+    check(route.steps.size() == 33 && tree.edges.size() == 32, "heap growth");
+    for (int i = 0; i < 32; ++i) {
+        check(route.steps[i + 1].vertex == i + 1, "equal distance vertex order");
+        check(tree.edges[i] == i, "equal length road order");
+    }
 }

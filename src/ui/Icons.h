@@ -30,20 +30,26 @@ inline void drawLineIcon(QPainter *painter, const QRectF &rect, LineIcon icon, c
     painter->scale(rect.width() / view, rect.height() / view);
     painter->setBrush(Qt::NoBrush);
     painter->setPen(QPen(color, 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    auto polygon = [painter](std::initializer_list<QPointF> points) {
+        painter->drawPolygon(points.begin(), int(points.size()));
+    };
+    auto polyline = [painter](std::initializer_list<QPointF> points) {
+        painter->drawPolyline(points.begin(), int(points.size()));
+    };
     switch (icon) {
     case LineIcon::Map:
         painter->setPen(Qt::NoPen);
         painter->setBrush(QColor("#246bf5"));
         painter->drawRoundedRect(QRectF(0, 0, 24, 24), 6, 6);
         painter->setBrush(Qt::white);
-        painter->drawPolygon(QPolygonF{{4, 6.5}, {9, 4.5}, {9, 17.5}, {4, 19.5}});
-        painter->drawPolygon(QPolygonF{{15, 6.5}, {20, 4.5}, {20, 17.5}, {15, 19.5}});
+        polygon({{4, 6.5}, {9, 4.5}, {9, 17.5}, {4, 19.5}});
+        polygon({{15, 6.5}, {20, 4.5}, {20, 17.5}, {15, 19.5}});
         painter->setBrush(QColor("#a4d5ff"));
-        painter->drawPolygon(QPolygonF{{10, 4.5}, {14, 6.5}, {14, 19.5}, {10, 17.5}});
+        polygon({{10, 4.5}, {14, 6.5}, {14, 19.5}, {10, 17.5}});
         break;
     case LineIcon::Swap:
-        painter->drawPolyline(QPolygonF{{3, 8}, {7, 4}, {7, 20}});
-        painter->drawPolyline(QPolygonF{{21, 16}, {17, 20}, {17, 4}});
+        polyline({{3, 8}, {7, 4}, {7, 20}});
+        polyline({{21, 16}, {17, 20}, {17, 4}});
         break;
     case LineIcon::People:
         painter->drawEllipse(QPointF(9, 8), 3.5, 3.5);
@@ -53,20 +59,20 @@ inline void drawLineIcon(QPainter *painter, const QRectF &rect, LineIcon icon, c
         break;
     case LineIcon::History:
         painter->drawEllipse(QPointF(12, 12), 9, 9);
-        painter->drawPolyline(QPolygonF{{12, 6}, {12, 12}, {16, 14}});
+        polyline({{12, 6}, {12, 12}, {16, 14}});
         break;
     case LineIcon::Layers:
-        painter->drawPolygon(QPolygonF{{2, 8}, {12, 3}, {22, 8}, {12, 13}});
+        polygon({{2, 8}, {12, 3}, {22, 8}, {12, 13}});
         for (int y : {12, 16})
-            painter->drawPolyline(QPolygonF{{2., double(y)}, {12., double(y + 5)}, {22., double(y)}});
+            polyline({{2., double(y)}, {12., double(y + 5)}, {22., double(y)}});
         break;
     case LineIcon::Logout:
-        painter->drawPolyline(QPolygonF{{10, 4}, {4, 4}, {4, 20}, {10, 20}});
+        polyline({{10, 4}, {4, 4}, {4, 20}, {10, 20}});
         painter->drawLine(9, 12, 21, 12);
-        painter->drawPolyline(QPolygonF{{16, 7}, {21, 12}, {16, 17}});
+        polyline({{16, 7}, {21, 12}, {16, 17}});
         break;
     case LineIcon::Play:
-        painter->drawPolygon(QPolygonF{{6, 4}, {20, 12}, {6, 20}});
+        polygon({{6, 4}, {20, 12}, {6, 20}});
         break;
     case LineIcon::Chevron: {
         QPainterPath path(QPointF(7, 10));

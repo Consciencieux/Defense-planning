@@ -5,7 +5,7 @@
 #include <algorithm>
 
 namespace {
-const QStringList nouns{"地域", "道路", "研究员", "日志"};
+const Array<QString> nouns{"地域", "道路", "研究员", "日志"};
 
 bool persist(QWidget *parent, Store &db, Store data, const QString &event) {
     if (auto error = db.commit(std::move(data), event); !error.isEmpty()) {
@@ -95,10 +95,10 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
 
     content = new QStackedWidget;
     content->setObjectName("managementCard");
-    QStringList columns =
-        kind == Users ? QStringList{"账号", "姓名", "性别", "年龄", "籍贯"} : QStringList{"时间", "账号", "操作"};
+    Array<QString> columns =
+        kind == Users ? Array<QString>{"账号", "姓名", "性别", "年龄", "籍贯"} : Array<QString>{"时间", "账号", "操作"};
     table = new QTableWidget(0, columns.size());
-    table->setHorizontalHeaderLabels(columns);
+    for (int i = 0; i < columns.size(); ++i) table->setHorizontalHeaderItem(i, new QTableWidgetItem(columns[i]));
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setSelectionMode(QAbstractItemView::SingleSelection);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -202,7 +202,7 @@ void ManagementPage::refresh() {
     const int selected = selectedRecord();
     const QSignalBlocker block(table);
     table->setRowCount(0);
-    auto insert = [&](int record, const QStringList &values) {
+    auto insert = [&](int record, const Array<QString> &values) {
         int row = table->rowCount();
         table->insertRow(row);
         for (int column = 0; column < values.size(); ++column) {
@@ -216,26 +216,26 @@ void ManagementPage::refresh() {
         const QString search = searchField->text().trimmed();
         for (int i = 0; i < db.users.size(); ++i) {
             auto user = db.users[i];
-            if (user["admin"].toBool()) continue;
-            const QString id = user["id"].toString();
-            const QString name = user["name"].toString();
-            const QString home = user["home"].toString();
+            if (user.admin) continue;
+            const QString id = user.id;
+            const QString name = user.name;
+            const QString home = user.home;
             if (!search.isEmpty() && !id.contains(search, Qt::CaseInsensitive) &&
                 !name.contains(search, Qt::CaseInsensitive) && !home.contains(search, Qt::CaseInsensitive))
                 continue;
-            insert(i, {id, name, user["gender"].toString(), QString::number(user["age"].toInt()), home});
+            insert(i, {id, name, user.gender, QString::number(user.age), home});
         }
     } else {
-        QStringList accounts{"全部账号"};
+        Array<QString> accounts{"全部账号"};
         for (const auto &log : db.logs) {
-            const QString account = log["account"].toString();
-            if (!accounts.contains(account)) accounts << account;
+            const QString account = log.account;
+            if (!accounts.contains(account)) accounts.push_back(account);
         }
         const QString wanted = accountFilter->currentText();
         {
             QSignalBlocker blocker(accountFilter);
             accountFilter->clear();
-            accountFilter->addItems(accounts);
+            for (const auto &id : accounts) accountFilter->addItem(id);
             int index = accountFilter->findText(wanted);
             accountFilter->setCurrentIndex(index >= 0 ? index : 0);
         }
@@ -243,9 +243,9 @@ void ManagementPage::refresh() {
         const QString account = accountFilter->currentText();
         for (int i = 0; i < db.logs.size(); ++i) {
             const auto &log = db.logs[i];
-            const QString time = log["time"].toString();
-            const QString owner = log["account"].toString();
-            const QString event = log["event"].toString();
+            const QString time = log.time;
+            const QString owner = log.account;
+            const QString event = log.event;
             if (!search.isEmpty() && !time.contains(search, Qt::CaseInsensitive) &&
                 !owner.contains(search, Qt::CaseInsensitive) && !event.contains(search, Qt::CaseInsensitive))
                 continue;
@@ -258,8 +258,8 @@ void ManagementPage::refresh() {
         const int total = db.logs.size();
         emptyTitle->setText(total > 0 ? "没有匹配的日志" : "暂无日志");
     } else {
-        const int total = int(std::count_if(db.users.cbegin(), db.users.cend(),
-                                            [](const QJsonValue &user) { return !user["admin"].toBool(); }));
+        const int total = int(std::count_if(db.users.begin(), db.users.end(),
+                                            [](const User &user) { return !user.admin; }));
         const bool filtering = !searchField->text().trimmed().isEmpty();
         emptyTitle->setText(filtering && total > 0 ? "没有匹配的研究员" : "暂无" + nouns[kind]);
     }
@@ -322,14 +322,17 @@ bool removeMapRecord(QWidget *parent, Store &db, Kind kind, int index) {
     auto &graph = data.graph;
     if (kind == Regions) {
         data.positions.removeAt(index);
-        graph.regions.erase(graph.regions.begin() + index);
-        std::erase_if(graph.roads, [index](Road road) { return road.a == index || road.b == index; });
-        for (auto &road : graph.roads) {
+        graph.regions.removeAt(index);
+        int kept = 0;
+        for (auto road : graph.roads) {
+            if (road.a == index || road.b == index) continue;
             if (road.a > index) --road.a;
             if (road.b > index) --road.b;
+            graph.roads[kept++] = road;
         }
+        while (graph.roads.size() > kept) graph.roads.pop_back();
     } else if (kind == Roads) {
-        graph.roads.erase(graph.roads.begin() + index);
+        graph.roads.removeAt(index);
     }
     graph.build();
     return persist(parent, db, std::move(data), "删除" + nouns[kind] + " " + name);
@@ -352,7 +355,7 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
     form->setVerticalSpacing(11);
     if (kind == Logs) {
         auto *context =
-            Ui::label(db.logs[row]["time"].toString() + "  " + db.logs[row]["account"].toString(), "muted");
+            Ui::label(db.logs[row].time + "  " + db.logs[row].account, "muted");
         context->setTextInteractionFlags(Qt::TextSelectableByMouse);
         outer->addWidget(context);
     }
@@ -378,9 +381,9 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
         form->addRow(Ui::label(label, "fieldLabel"), input);
         return input;
     };
-    auto combo = [&](const QString &label, const QStringList &list, int index) {
+    auto combo = [&](const QString &label, const Array<QString> &list, int index) {
         auto *input = new QComboBox;
-        input->addItems(list);
+        for (const auto &text : list) input->addItem(text);
         input->setCurrentIndex(index);
         input->setAccessibleName(label);
         form->addRow(Ui::label(label, "fieldLabel"), input);
@@ -402,16 +405,16 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
             Region region{item.toStdString(), supply->value()};
             if (create) {
                 graph.regions.push_back(region);
-                data.positions.append(location);
+                data.positions.push_back(location);
             } else {
                 graph.regions[row] = region;
             }
             return {};
         };
     } else if (kind == Roads) {
-        QStringList names;
+        Array<QString> names;
         for (int i = 0; i < data.positions.size(); ++i)
-            names << db.name(i);
+            names.push_back(db.name(i));
         if (names.size() < 2) {
             QMessageBox::information(parent, "新增道路", "请先添加至少两个地域。");
             return false;
@@ -432,8 +435,8 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
             return {};
         };
     } else if (kind == Users) {
-        auto user = create ? QJsonObject() : data.users[row];
-        auto *id = field("账号", user["id"].toString());
+        auto user = create ? User{} : data.users[row];
+        auto *id = field("账号", user.id);
         auto *password = field("密码", {});
         password->setEchoMode(QLineEdit::Password);
         if (!create) password->setPlaceholderText("留空则保留原密码");
@@ -449,11 +452,11 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
             password->setEchoMode(mode);
             if (confirm) confirm->setEchoMode(mode);
         });
-        auto *name = field("姓名", user["name"].toString());
-        QStringList options{"男", "女", "未填写"};
-        auto *gender = combo("性别", options, create ? 2 : options.indexOf(user["gender"].toString()));
-        auto *age = number("年龄", user["age"].toInt(20), 1, 150);
-        auto *home = field("籍贯", user["home"].toString());
+        auto *name = field("姓名", user.name);
+        Array<QString> options{"男", "女", "未填写"};
+        auto *gender = combo("性别", options, create ? 2 : options.indexOf(user.gender));
+        auto *age = number("年龄", user.age, 1, 150);
+        auto *home = field("籍贯", user.home);
         apply = [&, id, password, confirm, name, gender, age, home, user]() mutable -> QString {
             item = id->text().trimmed();
             if (item.isEmpty()) return fail(id, "请输入账号。");
@@ -465,27 +468,27 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
             if (name->text().trimmed().isEmpty()) return fail(name, "请输入姓名。");
             if (home->text().trimmed().isEmpty()) return fail(home, "请输入籍贯。");
             for (int i = 0; i < data.users.size(); ++i)
-                if ((create || i != row) && data.users[i]["id"] == item) return fail(id, "该账号已存在。");
-            user["id"] = item;
-            user["name"] = name->text().trimmed();
-            user["home"] = home->text().trimmed();
-            user["age"] = age->value();
-            user["gender"] = gender->currentText();
+                if ((create || i != row) && data.users[i].id == item) return fail(id, "该账号已存在。");
+            user.id = item;
+            user.name = name->text().trimmed();
+            user.home = home->text().trimmed();
+            user.age = age->value();
+            user.gender = gender->currentText();
             if (!password->text().isEmpty()) Store::setPassword(user, password->text());
             if (create)
-                data.users.append(user);
+                data.users.push_back(user);
             else
                 data.users[row] = user;
             return {};
         };
     } else {
         auto *event = new QPlainTextEdit;
-        event->setPlainText(data.logs[row]["event"].toString());
+        event->setPlainText(data.logs[row].event);
         event->setAccessibleName("操作记录");
         form->addRow(Ui::label("操作记录", "fieldLabel"), event);
         apply = [&, event]() -> QString {
             if (event->toPlainText().trimmed().isEmpty()) return fail(event, "请输入操作记录。");
-            data.logs[row]["event"] = event->toPlainText();
+            data.logs[row].event = event->toPlainText();
             return {};
         };
     }

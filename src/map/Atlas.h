@@ -9,7 +9,7 @@ class Atlas : public QGraphicsView {
     qreal minimumScale = 0;
     QMargins overlayMargins;
     QPoint press;
-    QList<QRectF> labels;
+    Array<QRectF> labels;
     QVariantAnimation travel;
     int hover = -1;
     QPainterPath roadPath(int) const;
@@ -25,16 +25,16 @@ class Atlas : public QGraphicsView {
 
   public:
     static QRectF layoutBounds() { return {0, 0, 920, 610}; }
-    const QList<QPointF> &positions() const { return db.positions; }
-    QList<int> winners, disconnected;
+    const Array<QPointF> &positions() const { return db.positions; }
+    Array<int> winners, disconnected;
     int selectedRoad = -1;
     bool placing = false;
     std::function<void(QPointF)> place;
     std::function<void(int)> selectRoad;
     void locateRoad(int, bool highlight = true);
     explicit Atlas(Store &, QWidget *parent = nullptr);
-    QList<int> chosen;
-    std::vector<int> active;
+    Array<int> chosen;
+    Array<int> active;
     int startNode = -1;
     int endNode = -1;
     int focusNode = -1;

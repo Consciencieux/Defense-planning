@@ -2,7 +2,6 @@
 #include "map/Atlas.h"
 #include <QtWidgets>
 #include <thread>
-#include <array>
 
 class PlanningPage : public QWidget {
     Q_OBJECT
@@ -12,15 +11,15 @@ class PlanningPage : public QWidget {
     QButtonGroup *taskGroup;
     QWidget *inputs, *routes, *metrics, *player, *tools, *zoomBar, *hintCard;
     QComboBox *from, *to;
-    QSet<int> candidates;
+    Array<bool> candidates;
     QPushButton *cancelSearch, *backToBest;
     QLabel *mapHint, *title, *summary, *method, *message;
     QPushButton *play, *emptyAction, *toggle;
     QSlider *scrubber;
-    std::array<QPushButton *, 3> option;
-    std::array<QLabel *, 3> value;
+    QPushButton *option[3]{};
+    QLabel *value[3]{};
     void showComponents();
-    std::array<Result, 5> answers;
+    Result answers[5];
     QTimer timer;
     int generation = 0;
     bool busy = false;
@@ -28,7 +27,13 @@ class PlanningPage : public QWidget {
     int moving = -1;
     QLineEdit *mapSearch;
     QStandardItemModel *searchModel;
-    QUndoStack moves;
+    struct Move {
+        int node;
+        QPointF before, after;
+    };
+    Array<Move> moves;
+    int cursor = 0;
+    bool moveRegion(int node, QPointF target);
     void refreshSearch();
     void placeAt(QPointF);
     void beginPlace(int);

@@ -10,16 +10,16 @@ static QString digest(QString password, QString salt) {
                                                                   salt.toUtf8(), 120000, 32)
                                    .toHex());
 }
-void Store::setPassword(QJsonObject &u, QString password) {
+void Store::setPassword(User &u, QString password) {
     auto salt = QUuid::createUuid().toString();
-    u["salt"] = salt;
-    u["hash"] = digest(password, salt);
+    u.salt = salt;
+    u.hash = digest(password, salt);
 }
 bool Store::login(QString id, QString password) {
     for (auto &u : users)
-        if (u["id"] == id && digest(password, u["salt"].toString()) == u["hash"].toString()) {
+        if (u.id == id && digest(password, u.salt) == u.hash) {
             account = id;
-            admin = u["admin"].toBool();
+            admin = u.admin;
             return true;
         }
     return false;
@@ -31,52 +31,56 @@ QString Store::load() {
     auto obj = QJsonDocument::fromJson(file.readAll()).object();
     QString error = "数据文件格式有误，请检查 " + file.fileName();
     if (!obj["regions"].isArray() || !obj["roads"].isArray()) return error;
-    for (auto v : obj["regions"].toArray()) {
+    for (QJsonValue v : obj["regions"].toArray()) {
         auto a = v.toArray();
         if (a.size() != 4 || a[0].toString().isEmpty() || a[1].toInt(-1) < 0) return error;
         graph.regions.push_back({a[0].toString().toStdString(), a[1].toInt()});
-        positions.append(QPointF(a[2].toDouble(), a[3].toDouble()));
+        positions.push_back(QPointF(a[2].toDouble(), a[3].toDouble()));
     }
-    QSet<QPair<int, int>> pairs;
-    for (auto v : obj["roads"].toArray()) {
+    for (QJsonValue v : obj["roads"].toArray()) {
         auto a = v.toArray();
         if (a.size() != 4) return error;
         Road e{a[0].toInt(-1), a[1].toInt(-1), a[2].toInt(), a[3].toInt(-1)};
         const auto key = e.endpoints();
-        if (key.first < 0 || key.second >= positions.size() || e.a == e.b || pairs.contains(key) ||
+        if (key.first < 0 || key.second >= positions.size() || e.a == e.b ||
             e.length <= 0 || e.risk < 0)
             return error;
-        pairs.insert(key);
         graph.roads.push_back(e);
     }
     graph.build();
-    for (auto v : obj["users"].toArray())
-        users.append(v.toObject());
-    for (auto v : obj["logs"].toArray())
-        logs.append(v.toObject());
+    Array<int> seen(positions.size(), -1);
+    for (int i = 0; i < graph.adj.size(); ++i)
+        for (auto arc : graph.adj[i]) {
+            if (seen[arc.to] == i) return error;
+            seen[arc.to] = i;
+        }
+    for (QJsonValue v : obj["users"].toArray())
+        users.push_back({v["id"].toString(), v["name"].toString(), v["gender"].toString(),
+                         v["home"].toString(), v["salt"].toString(), v["hash"].toString(),
+                         v["age"].toInt(20), v["admin"].toBool()});
+    for (QJsonValue v : obj["logs"].toArray())
+        logs.push_back({v["time"].toString(), v["account"].toString(), v["event"].toString()});
     if (fresh) {
         for (bool manager : {true, false}) {
-            QJsonObject u{{"id", manager ? "admin" : "zhou"},
-                          {"admin", manager},
-                          {"name", manager ? "管理员" : "周宁"},
-                          {"gender", "男"},
-                          {"age", 20},
-                          {"home", "长安"}};
+            User u;
+            u.id = manager ? "admin" : "zhou";
+            u.name = manager ? "管理员" : "周宁";
+            u.gender = "男";
+            u.home = "长安";
+            u.admin = manager;
             setPassword(u, manager ? "admin123" : "zhou123");
-            users.append(u);
+            users.push_back(u);
         }
         return save({});
     }
-    if (users.isEmpty() || !users.first()["admin"].toBool()) return error;
+    if (users.empty() || !users[0].admin) return error;
     return {};
 }
 
 // 写入临时文件成功后整体替换，地域下标和道路端点始终同步。
 QString Store::save(QString event) {
     if (!event.isEmpty())
-        logs.prepend(QJsonObject{{"time", QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss")},
-                                 {"account", account},
-                                 {"event", event}});
+        logs.prepend({QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss"), account, event});
     if (demo) return {};
     QJsonArray regions, roads, accounts, history;
     for (int i = 0; i < positions.size(); ++i) {
@@ -85,10 +89,11 @@ QString Store::save(QString event) {
     }
     for (auto e : graph.roads)
         roads.append(QJsonArray{e.a, e.b, e.length, e.risk});
-    for (auto u : users)
-        accounts.append(u);
-    for (auto l : logs)
-        history.append(l);
+    for (const auto &u : users)
+        accounts.append(QJsonObject{{"id", u.id}, {"name", u.name}, {"admin", u.admin}, {"age", u.age},
+                                    {"gender", u.gender}, {"home", u.home}, {"salt", u.salt}, {"hash", u.hash}});
+    for (const auto &l : logs)
+        history.append(QJsonObject{{"time", l.time}, {"account", l.account}, {"event", l.event}});
     QJsonDocument doc(QJsonObject{{"regions", regions}, {"roads", roads}, {"users", accounts}, {"logs", history}});
     QDir().mkpath(QFileInfo(path()).absolutePath());
     QSaveFile f(path());
