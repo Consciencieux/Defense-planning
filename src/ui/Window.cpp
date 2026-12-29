@@ -35,8 +35,8 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
     if (db.admin) {
         side->addSpacing(8);
         auto *stack = new QStackedWidget;
-        Ui::glyph(add("研究员管理", 0, side), Ui::LineIcon::People);
-        Ui::glyph(add("使用日志", 1, side), Ui::LineIcon::History);
+        Ui::glyph(add("研究员管理", 0, side), "people");
+        Ui::glyph(add("使用日志", 1, side), "history");
         for (auto kind : {Users, Logs}) {
             auto *page = new ManagementPage(db, kind);
             managementPages.push_back(page);
@@ -80,7 +80,7 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
     logout->setAccessibleName("退出登录");
     logout->setToolTip("退出登录");
     logout->setFixedSize(28, 28);
-    Ui::glyph(logout, Ui::LineIcon::Logout);
+    Ui::glyph(logout, "logout");
     connect(logout, &QPushButton::clicked, this, &QDialog::accept);
     foot->addWidget(account, 1);
     foot->addWidget(logout);

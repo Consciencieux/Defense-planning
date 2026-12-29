@@ -1,7 +1,6 @@
 #include "ui/Login.h"
 #include "ui/Window.h"
 #include "ui/Theme.h"
-#include "map/Terrain.h"
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
@@ -12,7 +11,6 @@ int main(int argc, char **argv) {
     QFont font = app.font();
     font.setWeight(QFont::Normal);
     app.setFont(font);
-    prepareTerrain();
     UiTheme::instance().restore();
 
     Store db, sample;

@@ -123,6 +123,7 @@ jobs:
           cp -R qtbase-licenses/LICENSES package/Qt-LICENSES
           printf 'Dazhou is distributed under the MIT license.\nThe dynamically linked Qt %s runtime is distributed under its applicable open-source licenses (see Qt-LICENSES).\nCorresponding Qt Base source and third-party notices: https://github.com/qt/qtbase/tree/v%s\n' \
             "$QT_VERSION" "$QT_VERSION" > package/THIRD-PARTY-NOTICES.txt
+          echo "Qt SVG source: https://github.com/qt/qtsvg/tree/v$QT_VERSION" >> package/THIRD-PARTY-NOTICES.txt
 
       - name: Package macOS
         if: runner.os == 'macOS'
@@ -133,6 +134,9 @@ jobs:
           codesign --force --deep --sign - package/Dazhou.app
           codesign --verify --deep --strict package/Dazhou.app
           test -f package/Dazhou.app/Contents/PlugIns/platforms/libqcocoa.dylib
+          test -f package/Dazhou.app/Contents/Frameworks/QtSvg.framework/QtSvg
+          test -f package/Dazhou.app/Contents/PlugIns/imageformats/libqsvg.dylib
+          test -f package/Dazhou.app/Contents/PlugIns/iconengines/libqsvgicon.dylib
           test "$(lipo -archs package/Dazhou.app/Contents/MacOS/Dazhou)" = arm64
           ditto -c -k --sequesterRsrc package "$PACKAGE_NAME"
 
@@ -146,6 +150,12 @@ jobs:
           test -n "$plugin"
           env -u LD_LIBRARY_PATH ldd package/bin/Dazhou | tee dependency-check.txt
           env -u LD_LIBRARY_PATH ldd "$plugin" | tee -a dependency-check.txt
+          test -n "$(find package -name 'libQt6Svg.so.6*' -print -quit)"
+          for path in imageformats/libqsvg.so iconengines/libqsvgicon.so; do
+            svg_plugin=$(find package -path "*/$path" -print -quit)
+            test -n "$svg_plugin"
+            env -u LD_LIBRARY_PATH ldd "$svg_plugin" | tee -a dependency-check.txt
+          done
           if grep -q 'not found' dependency-check.txt; then exit 1; fi
           tar -czf "$PACKAGE_NAME" -C package .
 
@@ -160,7 +170,8 @@ jobs:
           $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
           cmd /c "call `"$vcvars`" && windeployqt --release package\Dazhou.exe"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($file in @('Dazhou.exe', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'platforms/qwindows.dll')) {
+          foreach ($file in @('Dazhou.exe', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'platforms/qwindows.dll',
+                              'Qt6Svg.dll', 'imageformats/qsvg.dll', 'iconengines/qsvgicon.dll')) {
             if (!(Test-Path "package/$file")) { throw "Missing $file" }
           }
           Compress-Archive -Path package/* -DestinationPath $env:PACKAGE_NAME

@@ -28,6 +28,14 @@ int main() {
     for (auto m : {Distance, Risk, Supply, Network, Site})
         check(plan(g, m, 0, 3, {0, 3}).vertex == -1, "disconnected");
     check(plan(copy, Distance, 0, 3).value == 2, "independent graph snapshot");
+    g.roads = {{2, 3, 1, 0}};
+    g.build();
+    auto outside = plan(g, Network, 0, 0).disconnected;
+    check(outside.size() == 2 && outside.contains(0) && outside.contains(1), "largest component");
+    g.roads.push_back({1, 0, 1, 0});
+    g.build();
+    outside = plan(g, Network, 0, 0).disconnected;
+    check(outside.size() == 2 && outside.contains(2) && outside.contains(3), "component tie");
 
     Graph fan;
     for (int i = 0; i <= 32; ++i) fan.regions.push_back({"", 1});
