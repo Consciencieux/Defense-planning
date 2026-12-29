@@ -363,8 +363,25 @@ F(u)=\sum_{v\in C}d_{uv}.
 \end{table}
 
 表 \ref{tab:route} 中不同条件得到的结果并不相同，体现了同一张图上边权与顶点权的区别。最短里程和最低危险值两组结果分别以不同的边权计算，不能只用里程判断最低危险值查询是否正确。
-\reportfigurerow{distance}{最短里程查询}{risk}{最低危险值查询}
-\reportfigure{supply}{0.485}{最多补给查询}
+\begin{figure}[!htbp]
+  \centering
+  \begin{minipage}[t]{0.485\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/distance.png}
+    \caption{最短里程查询}\label{fig:distance}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.485\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/risk.png}
+    \caption{最低危险值查询}\label{fig:risk}
+  \end{minipage}
+  \par\vspace{4pt}
+  \begin{minipage}[t]{0.485\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/supply.png}
+    \caption{最多补给查询}\label{fig:supply}
+  \end{minipage}
+\end{figure}
 \FloatBarrier
 
 道路建设样例计算得到总里程 756 里（图 \ref{fig:network}）。在地图中依次选择玉门、朔方、云中、幽州和陇西，推荐营址为朔方，距离总和为 470 里（图 \ref{fig:site}）。

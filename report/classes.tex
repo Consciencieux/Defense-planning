@@ -106,22 +106,23 @@
 
 \subsection{界面类的组织}
 
-界面层采用 Qt 控件构成页面，业务数据仍由 \code{Records} 保存。下列类按照界面分工组织，主要数据成员用于保存控件引用与本次操作的状态。
+界面层通过 Qt 控件收集输入和呈现结果，管理页和研究员页面均以 \code{Records &db} 引用业务数据。界面类主要保存控件引用、交互状态及计算结果，各主要界面类的职责和代表性接口见表 \ref{tab:ui-classes}。
 
-\code{LoginDialog} 以 \code{Records &db, &sample} 引用两份数据，使用 \code{Records *active} 指向当前环境；\code{QLineEdit *id, *password}、\code{QLabel *error} 和 \code{QCheckBox *reveal} 分别对应登录输入、错误提示和密码显示选项。\code{Records *activeStore() const} 返回当前环境，\code{void reset()} 重置表单。
+\begin{table}[H]
+\centering
+\caption{主要界面类及其职责}\label{tab:ui-classes}
+\begin{tabularx}{\linewidth}{@{}P{3.4cm}P{6.2cm}X@{}}
+\toprule 界面类 & 代表性接口 & 职责\\\midrule
+\code{LoginDialog}、\newline\code{Window} & \code{Records *activeStore() const} & 登录表单、数据环境选择与角色工作区创建。\\
+\code{ManagementPage}、\newline\code{Editor} & \code{void refreshTable(int selected)} & 账号和日志列表、记录编辑与表单错误提示。\\
+\code{PlanningPage} & \code{void refresh(bool record)} & 任务协调、结果呈现与演示回放。\\
+\code{PlanningMap}、\newline\code{PlanningPanel} & \code{void refreshSearch()}、\code{int startIndex() const} & 地图工具、搜索输入、查询条件及进度控件。\\
+\code{Atlas} & \code{void refreshRoads()} & 地图绘制、对象选择、定位及缩放。\\
+\code{UiTheme} & \code{void setDark(bool)} & 主题设置及全局色板。\\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-\code{Window} 通过构造函数 \code{Window(Records &, QWidget *parent)} 按角色建立工作区。它没有额外的数据成员，\code{void keyPressEvent(QKeyEvent *)} 负责处理窗口快捷键。
+\code{LoginDialog} 同时引用正式和演示数据，通过 \code{activeStore()} 将当前数据环境交给按角色创建工作区的 \code{Window}。\code{ManagementPage} 的表格保留记录的原始下标，避免筛选后的显示行号与实际记录不对应。\code{Editor} 负责组织输入项及显示错误，具体业务校验仍由 \code{Records} 完成。
 
-\code{ManagementPage} 保存 \code{Records &db} 和 \code{Kind kind}，以及 \code{QTableWidget *table}、\code{QLineEdit *searchField}、\code{QComboBox *accountFilter} 等列表和筛选控件。\code{void refreshTable(int selected)} 刷新表格，\code{int selectedRecord() const} 返回所选记录的原始下标，\code{bool editUser(int row)} 与 \code{bool editLog(int row)} 分别打开账号及日志编辑。筛选后的表格行号与原记录下标可能不同，因此表格保留原下标，避免编辑错误的记录。
-
-\code{Editor} 的 \code{QFormLayout *form} 保存表单布局，\code{QPushButton *save} 和 \code{QLabel *error} 分别承担保存入口与错误提示，\code{QMetaObject::Connection clearError} 用于撤除已过时的错误反馈。\code{QLineEdit *field(const QString &label, const QString &value)} 建立文字输入项，\code{void fail(QWidget *invalid, const QString &reason)} 显示对应的输入错误。
-
-\code{PlanningPage} 持有 \code{Records &db}、\code{PlanningMap *map}、\code{Atlas *atlas} 和 \code{PlanningPanel *panel}，使用 \code{PathResult route}、\code{ConstructionResult network}、\code{SiteResult camp} 保存当次计算结果；\code{QTimer timer} 与 \code{std::jthread worker} 分别用于回放与后台查询。地域移动使用 \code{QList<Move> moves} 和 \code{int cursor} 记录操作；嵌套结构体 \code{Move} 以 \code{int node} 和 \code{QPointF before, after} 保存地域下标及移动前后的坐标。\code{void refresh(bool record)} 按当前输入发起查询并更新结果，\code{void render(int)} 呈现指定结果，\code{void cancelAction()} 取消当前操作。
-
-\code{PlanningMap} 以 \code{Atlas *atlas} 保存地图视图，\code{QLineEdit *mapSearch} 与 \code{QStandardItemModel *searchModel} 分别保存搜索输入与候选列表，\code{bool manualLayer} 记录图层是否由用户手动选择。\code{Atlas *view() const} 返回地图，\code{void refreshSearch()} 刷新搜索数据，\code{void follow(Mode mode)} 切换相应的图层。
-
-\code{PlanningPanel} 使用 \code{QButtonGroup *tasks} 保存任务选择，\code{QComboBox *from, *to} 保存起终点控件，\code{QPushButton *option[3]} 表示查询条件，\code{QSlider *scrubber} 表示回放进度。\code{int startIndex() const} 和 \code{int endIndex() const} 返回输入下标，\code{void setEndpoint(bool start, int index)} 设置起点或终点，\code{void showFrame(int index, int count, const QString &text)} 更新回放显示。
-
-\code{Atlas} 继承 Qt 的 \code{QGraphicsView}，以 \code{Records &db} 引用业务数据，\code{SeqList<Road> displayRoads} 保存待绘制的道路，\code{QList<QRectF> labels} 保存文字命中范围；其他成员记录当前缩放、地图标记及编辑状态。\code{void refreshRoads()} 从数据层读取当前道路，\code{void locate(int)} 定位地域，\code{void zoom(double)} 调整视野倍率，\code{void fit()} 恢复全图。地图绘制使用场景坐标，显示曲线的长度不参与图算法计算。
-
-\code{UiTheme} 以 \code{ThemePalette colors} 保存颜色，以 \code{bool darkMode} 记录当前模式。\code{ThemePalette} 的成员均为 \code{QColor}，分别对应界面背景、边框、文字和状态颜色。\code{void restore()} 恢复主题设置，\code{void setDark(bool)} 切换主题，\code{const ThemePalette &palette() const} 提供当前色板。内部辅助绘制类 \code{ComboDelegate} 与 \code{EndpointRail} 无独立数据成员，分别覆写 \code{void paint(QPainter *, const QStyleOptionViewItem &, const QModelIndex &) const} 和 \code{void paintEvent(QPaintEvent *)} 以绘制下拉选项和起终点图标。\code{Atlas::RenderFrame} 以 \code{Atlas &atlas}、\code{QPainter &p} 引用地图与画笔，另存单帧坐标变换、颜色及绘制辅助列表；\code{void drawRoads()}、\code{void drawRegions()} 和 \code{void drawRoadLabels()} 分别绘制道路、地域和道路标注。
+研究员工作区由 \code{PlanningPage} 协调 \code{PlanningMap}、\code{PlanningPanel} 和 \code{Atlas}，并保存当前计算结果。\code{QTimer} 用于控制回放，\code{std::jthread} 用于后台查询。地图组件读取业务数据并保存用于绘制的道路列表、视野与标记状态，绘图采用场景坐标，显示曲线的长度不参与图算法计算。主题色板及切换状态由 \code{UiTheme} 统一管理。
