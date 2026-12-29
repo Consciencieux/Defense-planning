@@ -4,7 +4,7 @@
 
 ## macOS
 
-安装 Xcode 26 或更新版本的命令行工具后，使用 Homebrew 安装依赖并编译程序。
+安装支持 C++20 的 Xcode 命令行工具后，使用 Homebrew 安装依赖并编译程序。
 
 ```sh
 brew install cmake qtbase qtsvg
@@ -71,11 +71,11 @@ cmake --install build --prefix "$PWD/build/release"
 
 GitHub Actions 的 [Release 工作流](../.github/workflows/release.yml) 负责 macOS ARM64、Windows x64 和 Linux x64 的编译、测试和 Qt 运行库打包。手动运行工作流只生成构建产物，不发布。
 
-发布前将[更新记录](../CHANGELOG.md)中本次 `Unreleased` 内容归档到 `## X.Y.Z`，顶部保留空的 `Unreleased`。提交并推送后，在 `main` 的发布提交上创建并推送对应标签：
+发布前更新 [VERSION](../VERSION) 为正式版本号 `X.Y.Z`，并将[更新记录](../CHANGELOG.md)中本次 `Unreleased` 内容归档到最新的 `## X.Y.Z` 章节，顶部保留空的 `Unreleased`。提交并推送后，在 `main` 的发布提交上创建并推送对应标签：
 
 ```sh
 git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin vX.Y.Z
 ```
 
-工作流检查标签是否位于 main 历史上及对应更新记录是否非空。全部平台构建、测试与部署检查通过后自动发布各平台压缩包及 `SHA256SUMS.txt`，包内附项目和 Qt 运行库的许可证。macOS 包使用 ad hoc 签名，未经 Apple 公证；Windows 包未进行代码签名。
+工作流在构建前检查 VERSION 格式、更新记录首节与最新版本、版本章节是否重复及发布说明是否非空。正式发布还要求标签与 VERSION 一致、标记的提交位于 main 历史上，并且 Unreleased 已清空。手动构建允许 Unreleased 有待发布内容，仅生成快照产物。全部平台构建、测试与部署检查通过后自动发布各平台压缩包及 `SHA256SUMS.txt`，包内附项目和 Qt 运行库的许可证。macOS 包使用 ad hoc 签名，未经 Apple 公证；Windows 包未进行代码签名。

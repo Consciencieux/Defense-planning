@@ -17,6 +17,7 @@
 ├── CMakeLists.txt                    # 构建目标、依赖、资源及测试配置
 ├── LICENSE                           # 项目许可协议
 ├── README.md                         # 项目入口、安装与初始账号
+├── VERSION                           # 当前正式版本号
 ├── src/
 │   ├── main.cpp                      # 应用初始化、登录与工作区切换
 │   ├── core/
