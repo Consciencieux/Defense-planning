@@ -25,30 +25,53 @@ jobs:
         id: version
         shell: bash
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            echo "version=snapshot" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          tag="$GITHUB_REF_NAME"
-          [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || {
-            echo "::error::Expected a vX.Y.Z tag."
-            exit 1
-          }
-          git merge-base --is-ancestor HEAD origin/main || {
-            echo "::error::Release tag must point to a commit on main."
-            exit 1
-          }
-          awk -v heading="## ${tag#v}" '
-            $0 == heading { found = 1; active = 1; next }
-            active && /^## / { exit }
-            active { print }
-            END { if (!found) exit 1 }
-          ' CHANGELOG.md > release-notes.md
-          grep -q '[^[:space:]]' release-notes.md || {
-            echo "::error::The corresponding CHANGELOG section is empty."
-            exit 1
-          }
-          echo "version=$tag" >> "$GITHUB_OUTPUT"
+          python3 - <<'PYCODE'
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          def fail(message):
+              raise SystemExit(f"::error::{message}")
+
+          semver = r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+          if not Path("VERSION").is_file() or not Path("CHANGELOG.md").is_file():
+              fail("VERSION and CHANGELOG.md are required.")
+          version = Path("VERSION").read_text(encoding="utf-8").strip()
+          if not re.fullmatch(semver, version):
+              fail("VERSION must contain a stable X.Y.Z version.")
+
+          changelog = Path("CHANGELOG.md").read_text(encoding="utf-8")
+          sections = re.split(r"^##[ \t]+(.+?)[ \t]*$", changelog, flags=re.M)
+          headings = sections[1::2]
+          if not headings or headings[0] != "Unreleased":
+              fail("CHANGELOG.md must begin with an Unreleased section.")
+          if len(headings) != len(set(headings)):
+              fail("CHANGELOG.md contains duplicate section headings.")
+          released = headings[1:]
+          if not released or any(not re.fullmatch(semver, h) for h in released):
+              fail("Changelog release headings must use X.Y.Z.")
+          if released[0] != version:
+              fail(f"VERSION {version} must match the latest changelog version.")
+          notes = sections[4].strip()
+          if not notes:
+              fail(f"CHANGELOG.md has no release notes for {version}.")
+
+          output = "snapshot"
+          if os.environ["GITHUB_EVENT_NAME"] == "push":
+              tag = os.environ["GITHUB_REF_NAME"]
+              if tag != f"v{version}":
+                  fail(f"Release tag {tag} must match VERSION ({version}).")
+              if sections[2].strip():
+                  fail("Archive pending changes before tagging a release; Unreleased must be empty.")
+              if subprocess.run(["git", "merge-base", "--is-ancestor", "HEAD", "origin/main"]).returncode:
+                  fail("Release tag must point to a commit on main.")
+              Path("release-notes.md").write_text(notes + "\n", encoding="utf-8")
+              output = tag
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as file:
+              file.write(f"version={output}\n")
+          PYCODE
       - uses: actions/upload-artifact@v7
         if: github.event_name == 'push'
         with:
