@@ -4,7 +4,8 @@
 namespace {
 constexpr long long INF = 1LL << 60;
 
-// 每次取出距离已确定的顶点，沿前驱链还原此时的最优路径。
+// 里程和危险值都是非负边权，可用同一套 Dijkstra 算法。
+// d 保存当前最优值，prev 保存前驱地域及道路。
 Result shortest(const Graph &g, int s, int t, bool risk, bool replay) {
     Result r;
     Array<long long> d(g.adj.size(), INF);
@@ -14,6 +15,7 @@ Result shortest(const Graph &g, int s, int t, bool risk, bool replay) {
     heap.push({0, s});
     while (!heap.empty()) {
         auto [cost, u] = heap.pop();
+        // 更新距离时直接入堆，旧记录出堆后跳过。
         if (cost != d[u]) continue;
         // 正常查询只在抵达终点时还原路径。
         if (replay || u == t) {
@@ -44,7 +46,8 @@ Result shortest(const Graph &g, int s, int t, bool risk, bool replay) {
     return r;
 }
 
-// 已经过的地域不能再走。用广度优先遍历估计剩余补给的上限，抵达终点后不再扩展。
+// 排除路径上已访问的地域，用广度优先遍历估计剩余补给上限。
+// 到达终点后不再扩展，因为路径必须在终点结束。
 long long remainingSupply(const Graph &g, int start, int target, Array<bool> seen) {
     Array<int> queue;
     queue.push_back(start);
@@ -85,6 +88,7 @@ struct SupplySearch {
             return;
         }
         long long remaining = remainingSupply(graph, u, target, used);
+        // 终点不可达，或者把所有可达补给都计入也无法超过最优值时剪枝。
         if (remaining < 0 || (best.vertex >= 0 && sum + remaining <= best.value)) return;
 
         // 递归返回时恢复路径和访问标记，让其他分支可以经过同一地域。
@@ -107,6 +111,7 @@ Result network(const Graph &g, bool replay) {
     MinHeap order;
     for (int i = 0; i < g.roads.size(); ++i) order.push({g.roads[i].length, i});
     auto root = [&](int x) {
+        // 路径压缩，沿途节点指向更靠近根的节点。
         while (parent[x] != x) {
             parent[x] = parent[parent[x]];
             x = parent[x];
@@ -117,6 +122,7 @@ Result network(const Graph &g, bool replay) {
         int i = order.pop().index;
         auto e = g.roads[i];
         int a = root(e.a), b = root(e.b);
+        // 两端已连通时加边会成环，否则合并两个连通分量。
         if (a == b) continue;
         parent[a] = b;
         r.edges.push_back(i);
@@ -139,7 +145,8 @@ Result network(const Graph &g, bool replay) {
     return r;
 }
 
-// Floyd 允许经过候选集合外的地域。first 记录最短路的第一条边。
+// Floyd 求所有地域之间的最短距离，允许经过候选集合外的地域。
+// first 记录每条最短路径的首条道路，用于还原营址到各候选地的路线。
 Result site(const Graph &g, const Array<int> &candidates) {
     int n = int(g.adj.size());
     Array d(n, Array<long long>(n, INF));
@@ -151,6 +158,7 @@ Result site(const Graph &g, const Array<int> &candidates) {
             first[u][v] = i;
         }
     }
+    // 依次允许地域 k 作为中转点，尝试缩短每对地域之间的距离。
     for (int k = 0; k < n; ++k)
         for (int i = 0; i < n; ++i)
             for (int j = 0; j < n; ++j)
@@ -159,6 +167,7 @@ Result site(const Graph &g, const Array<int> &candidates) {
                     first[i][j] = first[i][k];
                 }
     Result r;
+    // 比较每个候选地到其余候选地的距离之和。
     for (int u : candidates) {
         long long total = 0;
         Array<int> edges;

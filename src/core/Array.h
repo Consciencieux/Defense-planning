@@ -13,6 +13,7 @@ class Array {
         if (count < capacity) return;
         if (capacity > INT_MAX / 2) throw std::length_error("Array capacity");
         int next = capacity ? capacity * 2 : 4;
+        // 临时数组接管新空间，交换后由其析构函数释放旧空间。
         Array buffer(next);
         for (int i = 0; i < count; ++i) buffer[i] = std::move(items[i]);
         buffer.count = count;
@@ -36,6 +37,7 @@ public:
     Array(const T (&values)[N]) : Array(N) {
         for (int i = 0; i < N; ++i) items[i] = values[i];
     }
+    // 图的副本需要独立的存储空间，后台搜索才能安全读取。
     Array(const Array &other) : Array(other.count) {
         for (int i = 0; i < count; ++i) items[i] = other[i];
     }
