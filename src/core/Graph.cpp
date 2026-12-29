@@ -11,6 +11,7 @@ int Graph::findRoad(int a, int b, int except) const {
 
 void Graph::build() {
     adj = Array<Array<Arc>>(regions.size());
+    // 无向道路保存一次，两个方向的邻接项引用同一个道路编号。
     for (int i = 0; i < roads.size(); ++i) {
         const auto &road = roads[i];
         adj[road.a].push_back({road.b, i});
