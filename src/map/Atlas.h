@@ -4,6 +4,7 @@
 #include <QVariantAnimation>
 
 class Atlas : public QGraphicsView {
+    Q_OBJECT
     Store &db;
     int roadAt(QPointF) const;
     qreal minimumScale = 0;
@@ -11,7 +12,10 @@ class Atlas : public QGraphicsView {
     QPoint press;
     Array<QRectF> labels;
     QVariantAnimation travel;
-    int hover = -1;
+    void frameArea(const QRectF &bounds);
+    int hover = -1, markedRoad = -1, markedNode = -1;
+    Array<int> winners, active;
+    int focusNode = -1;
     QPainterPath roadPath(int) const;
     void leaveEvent(QEvent *) override;
     int hit(QPointF) const;
@@ -23,30 +27,32 @@ class Atlas : public QGraphicsView {
     void wheelEvent(QWheelEvent *) override;
     void resizeEvent(QResizeEvent *) override;
 
-  public:
+public:
     static QRectF layoutBounds() { return {0, 0, 920, 610}; }
     const Array<QPointF> &positions() const { return db.positions; }
-    Array<int> winners, disconnected;
+    void showPlan(const Array<int> &edges, int focus = -1, Array<int> sites = {});
+    bool hasPlan() const { return !active.empty(); }
+    Array<int> disconnected;
     int selectedRoad = -1;
     bool placing = false;
-    std::function<void(QPointF)> place;
-    std::function<void(int)> selectRoad;
     void locateRoad(int, bool highlight = true);
     explicit Atlas(Store &, QWidget *parent = nullptr);
     Array<int> chosen;
-    Array<int> active;
     int startNode = -1;
     int endNode = -1;
-    int focusNode = -1;
     int layer = 0, preview = -1;
-    int markedRoad = -1, markedNode = -1, source = -1;
-    std::function<void(int)> select;
-    std::function<void()> viewChanged;
-    std::function<void(int, int, QPointF, QPoint)> context;
+    int source = -1;
     void fit();
     void locate(int);
     void setOverlayMargins(const QMargins &);
     void zoom(double);
     bool atMinimumZoom() const;
     bool atMaximumZoom() const;
+
+signals:
+    void place(QPointF point);
+    void selectRoad(int edge);
+    void select(int node);
+    void viewChanged();
+    void context(int node, int road, QPointF point, QPoint global);
 };

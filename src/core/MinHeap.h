@@ -3,17 +3,26 @@
 
 // 权值相同时先取编号小的元素，保持规划结果和回放顺序稳定。
 class MinHeap {
-    using Entry = std::pair<long long, int>;
+public:
+    struct Entry {
+        long long weight;
+        int index;
+    };
+
+private:
+    static bool less(Entry a, Entry b) {
+        return a.weight < b.weight || (a.weight == b.weight && a.index < b.index);
+    }
     Array<Entry> entries;
 
-  public:
+public:
     bool empty() const { return entries.empty(); }
     void push(Entry value) {
         int i = entries.size();
         entries.push_back(value);
         while (i > 0) {
             int parent = (i - 1) / 2;
-            if (entries[parent] <= value) break;
+            if (!less(value, entries[parent])) break;
             entries[i] = entries[parent];
             i = parent;
         }
@@ -27,8 +36,8 @@ class MinHeap {
         int i = 0;
         while (i < entries.size() / 2) {
             int child = 2 * i + 1;
-            if (child + 1 < entries.size() && entries[child + 1] < entries[child]) ++child;
-            if (last <= entries[child]) break;
+            if (child + 1 < entries.size() && less(entries[child + 1], entries[child])) ++child;
+            if (!less(entries[child], last)) break;
             entries[i] = entries[child];
             i = child;
         }

@@ -1,54 +1,55 @@
 #pragma once
 #include <climits>
-#include <initializer_list>
-#include <memory>
 #include <stdexcept>
 #include <utility>
 
 // 连续存储，容量用尽时翻倍。副本只复制有效元素。
-template<class T>
+template <class T>
 class Array {
-    std::unique_ptr<T[]> items;
+    T *items = nullptr;
     int count = 0, capacity = 0;
 
     void grow() {
         if (count < capacity) return;
         if (capacity > INT_MAX / 2) throw std::length_error("Array capacity");
         int next = capacity ? capacity * 2 : 4;
-        auto buffer = std::make_unique<T[]>(next);
+        Array buffer(next);
         for (int i = 0; i < count; ++i) buffer[i] = std::move(items[i]);
-        items = std::move(buffer);
-        capacity = next;
+        buffer.count = count;
+        swap(buffer);
     }
 
-  public:
+    void swap(Array &other) noexcept {
+        std::swap(items, other.items);
+        std::swap(count, other.count);
+        std::swap(capacity, other.capacity);
+    }
+
+public:
     Array() = default;
+    ~Array() { delete[] items; }
     explicit Array(int n) : items(n ? new T[n]{} : nullptr), count(n), capacity(n) {}
     Array(int n, const T &value) : Array(n) {
         for (auto &item : *this) item = value;
     }
-    Array(std::initializer_list<T> values) : Array(int(values.size())) {
-        int i = 0;
-        for (const auto &value : values) items[i++] = value;
+    template <int N>
+    Array(const T (&values)[N]) : Array(N) {
+        for (int i = 0; i < N; ++i) items[i] = values[i];
     }
     Array(const Array &other) : Array(other.count) {
         for (int i = 0; i < count; ++i) items[i] = other[i];
     }
-    Array(Array &&other) noexcept
-        : items(std::move(other.items)), count(std::exchange(other.count, 0)),
-          capacity(std::exchange(other.capacity, 0)) {}
+    Array(Array &&other) noexcept { swap(other); }
     Array &operator=(Array other) noexcept {
-        items.swap(other.items);
-        std::swap(count, other.count);
-        std::swap(capacity, other.capacity);
+        swap(other);
         return *this;
     }
 
     int size() const { return count; }
     bool empty() const { return count == 0; }
-    T *begin() { return items.get(); }
+    T *begin() { return items; }
     T *end() { return begin() + count; }
-    const T *begin() const { return items.get(); }
+    const T *begin() const { return items; }
     const T *end() const { return begin() + count; }
     T &operator[](int i) { return items[i]; }
     const T &operator[](int i) const { return items[i]; }
@@ -59,10 +60,11 @@ class Array {
         items[count] = std::move(value);
         ++count;
     }
-    void prepend(T value) {
+    void insertAt(int index, T value) {
+        if (index < 0 || index > count) throw std::out_of_range("Array");
         grow();
-        for (int i = count; i > 0; --i) items[i] = std::move(items[i - 1]);
-        items[0] = std::move(value);
+        for (int i = count; i > index; --i) items[i] = std::move(items[i - 1]);
+        items[index] = std::move(value);
         ++count;
     }
     void pop_back() {

@@ -1,7 +1,7 @@
 #include "Window.h"
-#include "Workspace.h"
 #include "Manage.h"
 #include "Planning.h"
+#include "Workspace.h"
 
 Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
     setWindowTitle("大周防务建设规划系统");
@@ -37,15 +37,11 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
         auto *stack = new QStackedWidget;
         Ui::glyph(add("研究员管理", 0, side), "people");
         Ui::glyph(add("使用日志", 1, side), "history");
-        for (auto kind : {Users, Logs}) {
-            auto *page = new ManagementPage(db, kind);
-            managementPages.push_back(page);
-            stack->addWidget(page);
-            connect(page, &ManagementPage::changed, this, [this, page] {
-                for (auto *other : managementPages)
-                    if (other != page) other->refresh();
-            });
-        }
+        auto *users = new ManagementPage(db, Users);
+        auto *logs = new ManagementPage(db, Logs);
+        stack->addWidget(users);
+        stack->addWidget(logs);
+        connect(users, &ManagementPage::changed, logs, &ManagementPage::refresh);
         side->addStretch();
         layout->addWidget(stack, 0, 1);
         layout->addWidget(rail, 0, 0);
