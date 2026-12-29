@@ -4,5 +4,6 @@
   "files.associations": {
     "*.qss": "css"
   },
-  "css.validate": false
+  "css.validate": false,
+  "latex-workshop.latex.outDir": "%DIR%/../build/report"
 }
