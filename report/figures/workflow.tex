@@ -1,5 +1,5 @@
 \begin{tikzpicture}[
-  font=\small,
+  font=\zihao{-5},
   operation/.style={draw, line width=.6pt, minimum height=.66cm, align=center, inner sep=3pt},
   arrow/.style={-{Stealth[length=2mm,width=1.5mm]}, line width=.6pt}
 ]
@@ -13,18 +13,18 @@
     {执行业务操作、显示结果\\按需记录日志与保存};
   \node[operation,minimum width=2cm] (end) at (0,-2.25) {结束};
   \draw[arrow] (start) -- (login);
-  \draw[arrow] (login) -- node[right,font=\footnotesize] {成功} (role);
-  \draw[arrow] (login.east) -- node[above,font=\footnotesize,inner sep=0pt,yshift=3pt] {失败} (retry.west);
+  \draw[arrow] (login) -- node[right,font=\diagramnote] {成功} (role);
+  \draw[arrow] (login.east) -- node[above,font=\diagramnote,inner sep=0pt,yshift=3pt] {失败} (retry.west);
   \draw[arrow] (retry.north) -- ++(0,.28) -| ([xshift=1.7cm]login.north);
   \draw[arrow] (role.south) -- ++(0,-.15) -| (admin.north);
   \draw[arrow] (role.south) -- ++(0,-.15) -| (researcher.north);
   \draw[arrow] (admin.south) -- ([xshift=-1.6cm]result.north);
   \draw[arrow] (researcher.south) -- ([xshift=1.6cm]result.north);
   \draw[arrow] (result.east) -- ++(.55,0) |- ([xshift=1.75cm,yshift=-.25cm]result.south) -- ([xshift=1.75cm]result.south);
-  \node[font=\footnotesize,anchor=north] at (2.42,-1.39) {继续操作};
+  \node[font=\diagramnote,anchor=north] at (2.42,-1.39) {继续操作};
   \draw[arrow] (result.west) -- (-3.6,-.6) |- (login.west);
-  \node[font=\footnotesize,anchor=west] at (-3.52,1.9) {退出登录};
-  \draw[arrow] (result) -- node[left,font=\footnotesize] {关闭窗口} (end);
+  \node[font=\diagramnote,anchor=west] at (-3.52,1.9) {退出登录};
+  \draw[arrow] (result) -- node[left,font=\diagramnote] {关闭窗口} (end);
   \draw[arrow] ([xshift=1.8cm]login.south) -- ++(0,-.13) -| (4.45,2.28) |- (end.east);
-  \node[font=\footnotesize,anchor=east] at (4.35,-1.75) {关闭程序};
+  \node[font=\diagramnote,anchor=east] at (4.35,1.84) {关闭程序};
 \end{tikzpicture}

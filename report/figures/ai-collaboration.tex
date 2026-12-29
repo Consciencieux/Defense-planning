@@ -1,5 +1,5 @@
 \begin{tikzpicture}[
-  font=\small,
+  font=\zihao{-5},
   box/.style={draw, line width=.6pt, align=center, inner sep=3pt, minimum height=.62cm},
   arrow/.style={-{Stealth[length=2mm,width=1.5mm]},line width=.6pt}
 ]
@@ -23,5 +23,5 @@
   \draw[arrow] (work) -- (change);
   \draw[arrow] (change) -- (review);
   \draw[arrow] (review.west) -- ++(-.35,0) |- (docs.west);
-  \node[font=\footnotesize,anchor=east,align=center] at (-3.9,-1.65) {后续\\任务};
+  \node[font=\diagramnote,anchor=east,align=center] at (-3.9,-1.65) {后续\\任务};
 \end{tikzpicture}
