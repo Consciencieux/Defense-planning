@@ -1,5 +1,5 @@
 \begin{tikzpicture}[
-  font=\small,
+  font=\zihao{-5},
   module/.style={draw, line width=.6pt, minimum height=.88cm, align=center, inner sep=4pt},
   dependency/.style={-{Stealth[length=2mm,width=1.5mm]}, line width=.6pt}
 ]
@@ -13,8 +13,8 @@
     {数据结构（\texttt{structures}）\\顺序表、链式邻接表、最小堆};
   \node[module, minimum width=4.85cm, fill=black!5] (algorithms) at (3,-.54)
     {算法（\texttt{algorithms}）\\Dijkstra、MaxSupply、Kruskal、Floyd};
-  \draw[dependency] ([xshift=-3cm]ui.south) -- node[left,font=\footnotesize] {业务调用} (system.north);
-  \draw[dependency] ([xshift=3cm]ui.south) -- node[right,font=\footnotesize,pos=.45] {算法调用} (algorithms.north);
+  \draw[dependency] ([xshift=-3cm]ui.south) -- node[left,font=\diagramnote] {业务调用} (system.north);
+  \draw[dependency] ([xshift=3cm]ui.south) -- node[right,font=\diagramnote,pos=.45] {算法调用} (algorithms.north);
   \draw[dependency] (system.south) -- (structures.north);
   \draw[dependency] (algorithms.west) -- (structures.east);
 \end{tikzpicture}

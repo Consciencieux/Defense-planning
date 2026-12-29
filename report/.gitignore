@@ -9,6 +9,8 @@
 /figures/*
 !/figures/cover-emblem.png
 !/figures/cover-name.jpg
+!/figures/connected.png
+!/figures/isolated.png
 !/figures/distance.png
 !/figures/login.png
 !/figures/logs.png

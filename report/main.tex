@@ -24,8 +24,8 @@
 \linespread{1.2}
 \ctexset{
   section={format=\heiti\zihao{4},number=\arabic{section},aftername=\quad,beforeskip=20.16bp,afterskip=20.16bp},
-  subsection={format=\songti\bfseries\zihao{-4},number=\arabic{section}.\arabic{subsection},aftername=\quad,beforeskip=17.28bp,afterskip=0.1pt},
-  subsubsection={format=\songti\bfseries\zihao{5},number=\arabic{section}.\arabic{subsection}.\arabic{subsubsection},aftername=\quad,beforeskip=7.56bp,afterskip=0.1pt}
+  subsection={format=\songti\zihao{-4},number=\arabic{section}.\arabic{subsection},aftername=\quad,beforeskip=17.28bp,afterskip=0pt},
+  subsubsection={format=\songti\mdseries\zihao{5},number=\arabic{section}.\arabic{subsection}.\arabic{subsubsection},aftername=\quad,beforeskip=7.56bp,afterskip=0.1pt}
 }
 \DeclareCaptionFont{coursecap}{\heiti\zihao{-5}}
 \captionsetup{font=coursecap,labelfont=normalfont,labelsep=space,skip=5pt}
@@ -91,7 +91,8 @@
 \renewcommand{\bottomfraction}{0.75}
 \renewcommand{\textfraction}{0.15}
 \renewcommand{\floatpagefraction}{0.80}
-\renewcommand{\arraystretch}{1.23}
+\newcommand{\diagramnote}{\fontsize{8.5bp}{10.2bp}\selectfont}
+\setlength{\LTpre}{5pt}
 
 \begin{document}
 \hypersetup{pageanchor=false}
@@ -147,32 +148,54 @@
   \label{fig:module-structure}
 \end{figure}
 
-每份数据包含一张带权无向图和用户、日志两张顺序表。研究员工作区通过业务层修改数据，算法模块读取图结构，界面根据计算结果更新地图。各模块的主要源文件及职责见表 \ref{tab:modules}。
+每份数据包含一张带权无向图和用户、日志两张顺序表。研究员工作区通过业务层修改数据，算法模块读取图结构，界面根据计算结果更新地图。各模块的源码位置及职责见表 \ref{tab:modules}。
 
-\begin{table}[H]
-\centering
-\caption{系统模块与源文件分工}\label{tab:modules}
-\begin{tabularx}{\linewidth}{@{}p{2.3cm}P{4.1cm}X@{}}
-\toprule 模块 & 主要文件 & 职责\\\midrule
-数据结构 & \code{SeqList.h}、\code{Graph.h/.cpp}、\code{MinHeap.h} & 动态顺序表、带权无向图和最小堆。\\
-图算法 & \code{Dijkstra.cpp}、\code{MaxSupply.cpp}、\code{Kruskal.cpp}、\code{Floyd.cpp} & 最短里程、最低危险、最多补给、道路建设和军营选址。\\
-系统业务 & \code{Records.h/.cpp}、\code{File.cpp} & 登录、账号、日志、图数据管理及存档读写。\\
-图形界面 & \code{src/ui/} & 登录及角色工作区、地图交互、算法结果呈现。\\\bottomrule
-\end{tabularx}
+\subsection{数据结构与算法选型}
+以 \(G=(V,E)\) 表示带权无向图，\(V\) 为地域集合，\(E\) 为道路集合。地域的补给量记作 \(s(v)\)，道路的里程和危险值分别记作 \(l(e)>0\) 和 \(r(e)\ge 0\)。链式邻接表能够直接访问与指定顶点相邻的边，并支持路网的动态增删。顶点、账号及日志记录采用动态顺序表，便于按下标访问并适应记录数量的变化。Kruskal 算法使用最小堆维护待处理边的优先顺序。
+
+各项计算采用的算法见表 \ref{tab:data}，相关数据结构和算法以课程教材为依据\cite{book}。
+
+\begin{table}[!htbp]
+  \centering
+  \begin{minipage}[t]{0.60\linewidth}
+    \centering
+    \caption{系统模块分工}\label{tab:modules}
+    \begin{tabularx}{\linewidth}{@{}p{1.65cm}P{2.75cm}X@{}}
+      \toprule 模块 & 源码位置 & 职责\\\midrule
+      数据结构 & \code{src/structures/} & 顺序表、图和最小堆。\\
+      图算法 & \code{src/algorithms/} & 图计算与结果生成。\\
+      系统业务 & \code{src/system/} & 账号、记录及存档。\\
+      图形界面 & \code{src/ui/} & 用户交互及结果显示。\\\bottomrule
+    \end{tabularx}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.37\linewidth}
+    \centering
+    \caption{功能与算法对应关系}\label{tab:data}
+    \begin{tabularx}{\linewidth}{@{}p{3.45cm}X@{}}
+      \toprule 功能 & 算法\\\midrule
+      最短里程、最低危险 & Dijkstra\\
+      最多补给 & 回溯搜索\\
+      道路建设 & Kruskal\\
+      军营选址 & Floyd\\\bottomrule
+    \end{tabularx}
+  \end{minipage}
 \end{table}
+\FloatBarrier
 
 \subsection{界面设计}
 主窗口依据用户角色创建对应的工作区，功能分配见表 \ref{tab:role-capabilities}。图 \ref{fig:workflow} 展示从启动、登录到业务操作和退出的过程。
 
 \begin{figure}[!htbp]
   \centering
-  \begin{minipage}[c]{0.58\linewidth}
+  \begin{minipage}[t]{0.58\linewidth}
+    \vspace{0pt}
     \centering
     \input{figures/workflow}%
     \caption{系统工作流程}
     \label{fig:workflow}
   \end{minipage}\hfill
-  \begin{minipage}[c]{0.39\linewidth}
+  \begin{minipage}[t]{0.39\linewidth}
+    \vspace{0pt}
     \centering
     \captionsetup{type=table}
     \caption{用户角色与业务功能}\label{tab:role-capabilities}
@@ -185,16 +208,16 @@
     \end{tabularx}
   \end{minipage}
 \end{figure}
-\FloatBarrier
 
 登录界面使用账号、密码输入框和登录按钮，并提供两个演示入口（图 \ref{fig:login}）。
 \reportfigure{login}{0.32}{系统登录界面}
-\FloatBarrier
 
-研究员工作区提供地图浏览、地域和道路管理、查询条件输入、计算结果显示及演示回放。地域和道路的编辑从地图对象发起；悬停用于查看道路信息，右键打开编辑菜单，搜索用于定位地域或道路。通过账号菜单切换主题或退出登录（图 \ref{fig:distance} 至图 \ref{fig:site} 展示研究员工作区）。
+\Needspace{4\baselineskip}
+研究员工作区以地图和任务面板组织输入与结果。地域和道路的编辑从地图对象发起，悬停查看道路信息，右键打开编辑菜单，搜索用于定位对象。账号菜单负责主题切换和退出登录（图 \ref{fig:distance} 至图 \ref{fig:site} 展示研究员工作区）。
 
-管理员的工作对象是账号和日志记录，采用表格与表单组织界面。研究员表格的字段为账号、姓名、性别、年龄和籍贯（图 \ref{fig:users}）；日志显示时间、账号及操作名称（图 \ref{fig:logs}）。搜索框用于筛选记录，选中记录后可以编辑或删除。
-\reportfigurerow{users}{研究员管理界面}{logs}{使用日志界面}
+管理员工作区采用表格与表单。研究员列表显示账号、姓名、性别、年龄和籍贯（图 \ref{fig:users}）；日志显示时间、账号及操作名称（图 \ref{fig:logs}）。搜索框用于筛选记录，选中记录后可以编辑或删除。
+\reportfigure{users}{0.78}{新增研究员后的账号列表}
+\reportfigure{logs}{0.78}{按关键词筛选使用日志}
 
 \FloatBarrier
 \Needspace{6\baselineskip}
@@ -208,50 +231,22 @@ AI 设计交互时容易受程序内部实现影响，忽视用户的操作目�
 \Needspace{5\baselineskip}
 视觉设计参考 Linear 的界面层级、配色和控件组织方式\cite{linearui}，采用统一的中性灰阶、系统字体和少量具有明确含义的强调色，避免颜色零碎、过度分层及装饰元素堆叠。AI 容易将抽象的审美要求简化为固定的颜色、圆角和字号，因此由人工结合参考界面确定设计方案，并审查实际运行效果和操作体验。
 
-\subsection{类和数据结构设计}
-以 \(G=(V,E)\) 表示带权无向图，\(V\) 是地域集合，\(E\) 是道路集合。顶点 \(v\) 保存地域资料和首边指针，地域的补给量记作 \(s(v)\)。每条边 \(e\) 的里程为 \(l(e)>0\)，危险值为 \(r(e)\ge 0\)。图 \ref{fig:adjacency-example} 中的 \(w_i\) 表示道路 \(i\) 的这两个权值，示意图省略其他属性，仅展示邻接关系与指针。无向边在两端各有一个边结点，两个结点的邻接顶点不同，权值与录入次序相同。
-
-\begin{figure}[!htbp]
-  \centering
-  \input{figures/adjacency-example}%
-  \caption{三顶点无向图的链式邻接表}
-  \label{fig:adjacency-example}
-\end{figure}
-
-主要数据对象及其类型见表 \ref{tab:data}。
-\begin{table}[H]
-\centering
-\caption{主要数据对象及其类型}\label{tab:data}
-\begin{tabularx}{\linewidth}{@{}p{3.0cm}p{4.0cm}X@{}}
-\toprule 数据对象 & 数据类型 & 含义\\\midrule
-地域 & \code{Region} & 地名、补给量和地图坐标。\\
-顶点 & \code{Vertex} & 地域资料和首边指针。\\
-道路记录 & \code{Road} & 从邻接表提取的两端地域、权值与录入次序。\\
-边结点 & \code{EdgeNode} & 邻接顶点、权值、录入次序、方向标记和后继指针。\\
-图 & \code{Graph} & 顶点数组及各顶点的邻接链表。\\
-动态顺序表 & \code{SeqList<T>} & 连续存放元素，表满时扩容。\\
-优先队列 & \code{MinHeap} & 按里程和录入次序选取道路。\\
-数据存储 & \code{Records} & 路网、账号、日志及当前角色。\\\bottomrule
-\end{tabularx}
-\end{table}
-
-初始路网有 12 个顶点和 23 条道路，邻接表需 12 个顶点和 46 个边结点。访问某个顶点的相邻地域时，只需遍历该顶点的链表。图的存储开销为 \(O(|V|+|E|)\)。Floyd 算法需要全源距离，因此在调用时另行建立距离矩阵。课程教材中的顺序表、堆、图存储、最短路径及最小生成树等知识为这些结构和算法提供理论依据\cite{book}。
-
-各类计算使用独立的结果对象保存计算结果，界面读取相应结果进行呈现。教学回放所需的中间记录按演示模式生成。
-
+\Needspace{0.65\textheight}
 \subsection{AI 人机协作工程设计}
 
 项目由人工提出开发目标、确认设计方案并验收结果，Codex、DeepSeek Harness 和 Kimi Code 负责辅助实现与审查。为使不同模型和会话能够获得当前项目的有效信息，将项目知识保存在版本库中，并以简短的 \mbox{\code{AGENTS.md}} 作为智能体的常驻指南。图 \ref{fig:ai-collaboration} 展示协作流程，工程文档职责见表 \ref{tab:agent-docs}。
 
 \begin{figure}[!htbp]
   \centering
-  \begin{minipage}[c]{0.56\linewidth}
+  \begin{minipage}[t]{0.55\linewidth}
+    \vspace{0pt}
     \centering
     \input{figures/ai-collaboration}%
     \caption{AI 人机协作与上下文维护流程}
     \label{fig:ai-collaboration}
   \end{minipage}\hfill
-  \begin{minipage}[c]{0.42\linewidth}
+  \begin{minipage}[t]{0.42\linewidth}
+    \vspace{0pt}
     \centering
     \captionsetup{type=table}
     \caption{工程文档职责}
@@ -273,35 +268,37 @@ AI 设计交互时容易受程序内部实现影响，忽视用户的操作目�
 \end{figure}
 
 \FloatBarrier
-同一项事实由一份主要文档维护，其他文档按需引用。
-
-指南将代码和受影响文档的同步维护列为交付要求，通过差异核对、验证与人工审查落实。调整模块职责时更新架构说明，增删或移动模块时更新仓库结构，改变功能时更新使用手册；核心实现或测试结果变化时同步核对报告。后续会话可读取最新文档获取有效信息；长会话中项目内容变化后，也需要重新读取受影响的文档。常驻指南采用 Harness Engineering 的渐进式信息披露方式\cite{harnessengineering}，只保留必要约束和文档入口，详细信息按需加载，以减少无关内容对当前任务的干扰。
+同一项事实由一份主要文档维护，其他文档按需引用。指南要求代码与受影响的文档同步更新，并通过差异核对、验证与人工审查落实。新会话按任务读取最新文档，长会话中也应重新读取发生变化的相关文档。常驻指南采用 Harness Engineering 的渐进式信息披露方式\cite{harnessengineering}，只保留必要约束和文档入口，详细信息按需加载，以减少无关内容对当前任务的干扰。
 
 \FloatBarrier
 \Needspace{8\baselineskip}
 \section{详细设计}
-\subsection{类的详细设计}
-\subsubsection{动态顺序表与最小堆}
-\code{SeqList<T>} 用 \code{data} 指向连续存储区，\code{length} 和 \code{capacity} 分别记录表长与容量。建表时分配四个元素的空间，表满后开辟两倍空间，复制已有元素，再释放原数组。插入时从表尾向前逐项让位，删除后将后续元素依次前移。对于定长记录，按下标访问为 \(O(1)\)，尾部追加的均摊时间为 \(O(1)\)，指定位置插入或删除的最坏时间为 \(O(n)\)。
+\subsection{数据结构设计}
+\subsubsection{动态顺序表}
+动态顺序表将元素连续存放，并记录当前表长和容量。建表时分配四个元素的空间，表满后开辟两倍空间，复制已有元素，再释放原数组。插入时从表尾向前逐项让位，删除后将后续元素依次前移。对于定长记录，按下标访问为 \(O(1)\)，尾部追加的均摊时间为 \(O(1)\)，指定位置插入或删除的最坏时间为 \(O(n)\)。
 
-\code{MinHeap} 将道路按层存入顺序表。下标从零开始，结点 \(i\) 的左右孩子为 \(2i+1\) 和 \(2i+2\)。从最后一个非叶结点开始逐个向下调整，直到根结点为止。建堆耗时 \(O(|E|)\)。每次取出堆顶后，用末元素补位，再向下调整，最坏耗时 \(O(\log |E|)\)。里程相同时先取先录入的道路。
+\Needspace{0.42\textheight}
+\subsubsection{链式邻接表}
+顶点保存地域资料和首边指针，每个边结点保存邻接顶点、边权及后继指针。无向边在两端各有一个边结点，两个结点的邻接顶点不同，权值与录入次序相同。图 \ref{fig:adjacency-example} 中的 \(w_i\) 表示道路 \(i\) 的两个权值，示意图省略其他属性，仅展示邻接关系与指针。
 
-\subsubsection{图及邻接表}
-\code{Graph} 中每个顶点的 \code{first} 指向由 \code{EdgeNode} 组成的单链表。插入道路 \((u,v)\) 时，程序先查找重边，再将指向 \(v\) 的结点插入 \(u\) 的链表，将指向 \(u\) 的结点插入 \(v\) 的链表。链表按录入次序排列。改变道路端点时先检查新端点是否可用，再删除原来的两个结点，按原次序重新插入。
+\begin{figure}[H]
+  \centering
+  \input{figures/adjacency-example}%
+  \caption{三顶点无向图的链式邻接表}
+  \label{fig:adjacency-example}
+\end{figure}
+
+初始路网有 12 个顶点和 23 条道路，邻接表需 12 个顶点和 46 个边结点。访问某个顶点的相邻地域时，只需遍历该顶点的链表。图的存储开销为 \(O(|V|+|E|)\)。
+
+插入道路 \((u,v)\) 时，程序先查找重边，再将指向 \(v\) 的结点插入 \(u\) 的链表，将指向 \(u\) 的结点插入 \(v\) 的链表。链表按录入次序排列。改变道路端点时先检查新端点是否可用，再删除原来的两个结点，按原次序重新插入。
 
 删除道路时，若目标为首结点，修改顶点的 \code{first}，否则将前驱的 \code{next} 指向目标的后继，再释放该结点。两个方向都要执行一次，耗时 \(O(\deg(u)+\deg(v))\)。删除地域时，先逐条删除关联道路，再将顶点表中的后续元素前移，最后遍历各链表，将大于被删下标的邻接顶点下标减一。删除时每个相邻顶点的链表至多查找一次，所查链表的长度总和不超过全图边结点数。顶点表前移和邻接下标的调整同样只需线性遍历，整个过程耗时 \(O(|V|+|E|)\)。
 
-\subsection{系统功能详细设计}
-\subsubsection{登录、账号和日志管理}
-登录时根据输入的账号查找用户，使用对应记录中的随机盐计算 PBKDF2-SHA256 密码摘要，并与存档中的摘要比较。校验成功后记录当前账号和角色。系统业务接口负责查询研究员记录，新增或编辑时检查身份、账号唯一性以及必填信息；删除前由界面弹出确认框。日志管理可以按账号或关键字筛选使用记录，并修改或删除选定日志。账号、日志、地域和道路的关键字搜索均在业务层顺序遍历记录，并用 BF 算法逐字符比较统一大小写后的字符串。登录、退出、数据编辑及完成的查询操作按业务要求记录到使用日志中。管理员编辑或删除日志时不再生成新的日志。
+\subsubsection{最小堆}
+最小堆将道路按层存入顺序表，供 Kruskal 算法选取边使用。下标从零开始，结点 \(i\) 的左右孩子为 \(2i+1\) 和 \(2i+2\)。从最后一个非叶结点开始逐个向下调整，直到根结点为止。建堆耗时 \(O(|E|)\)。每次取出堆顶后，用末元素补位，再向下调整，最坏耗时 \(O(\log |E|)\)。里程相同时先取先录入的道路。
 
-\subsubsection{地域和道路管理}
-地图将点击位置转换为场景坐标，通过顶点和道路命中判断触发相应操作。地域编辑要求名称非空且唯一，补给为非负整数；道路编辑要求端点不同、无重复边，里程为正数，危险值非负。保存成功后重新生成搜索模型并清除依赖旧图编号的计算结果。移动地域只更新地图坐标，原有边权保持不变。程序支持撤销及重做地域移动。
-
-\subsubsection{数据持久化}
-\code{Records} 将文件中的地域逐一插入顶点表，再依次插入道路。读取存档时复用账号及地域编辑的校验规则，账号及地名首尾不得有空白字符，道路约束统一由图类检查。保存时只取每条道路的正向结点，按录入次序做直接插入排序。Qt 的 \code{QJsonDocument} 负责读写 JSON 文档。\code{QSaveFile} 先将完整文档写入临时文件，提交成功后替换目标文件\cite{qtsave}。若写入失败，程序从最近一次成功读写的文件内容中恢复图、用户和日志。业务数据修改与相应使用日志在同一次保存中写入文件。
-
-\subsubsection{路径查询}
+\subsection{算法设计}
+\subsubsection{Dijkstra 算法}
 最短里程和最低危险值是同一无向图上的非负边权最短路径问题，使用 Dijkstra 算法求解。设起点为 \(s\)，边权 \(w(u,v)\) 按所选条件取里程或危险值。初始化 \(d(s)=0\)，其他顶点距离为无穷大。每轮顺序扫描未确定的顶点，选取当前距离最小者并标记为已确定，对其邻接边执行松弛：
 \[
 d(v)\gets\min\{d(v),d(u)+w(u,v)\}.
@@ -310,22 +307,25 @@ d(v)\gets\min\{d(v),d(u)+w(u,v)\}.
 
 顺序选点和邻接表遍历的时间复杂度为 \(O(|V|^2+|E|)\)，距离、访问标记和前驱数组占 \(O(|V|)\) 空间。演示模式在每次确定顶点时还原相应路径，链状图中的回放记录可能额外占用 \(O(|V|^2)\) 时间和空间。
 
+\subsubsection{回溯搜索}
 最多补给查询使用回溯搜索，限定为简单路径，每个地域只允许经过一次。若允许重复经过具有正补给量的环，循环次数增加时累计补给便可能无界增长。对每条简单路径 \(P\)，其补给总量为
 \[
 S(P)=\sum_{v\in P}s(v).
 \]
 深度优先搜索每进入一个地域，就标记该顶点，将它追加到当前路径，并累加补给。到达终点时比较完整路径的累计值，保存当前最优结果。在递归返回时撤销访问标记，删除路径末尾的顶点，使其他分支仍可使用相同顶点。
 
-搜索会检查终点在剩余可访问顶点中是否可达，并利用非负权重估计剩余补给上界。若剩余子图无法到达终点，或者累计值加上可达顶点的补给总量仍未超过已知最优值，当前分支无需继续枚举。该上界可能包含同一条简单路径无法全部经过的顶点，所以它只用于排除无法改进的分支。
+继续递归前，先用广度优先搜索（BFS）检查剩余路网。将当前顶点放入顺序队列，沿邻接表把尚未访问的顶点依次入队。当前路径上已走过的顶点不能再次入队，终点出队后也不再向外扩展。每个顶点至多入队一次，因此队列容量取顶点数即可。
 
-设实际访问的搜索状态数为 \(S\)。每次可达性检查需要至多 \(O(|V|+|E|)\) 的时间，搜索时间上界为 \(O(S(|V|+|E|))\)。稠密图中简单路径的数量可能达到阶乘量级。后台线程独占本次查询生成的邻接表。用户切换条件时旧搜索被取消，已停止任务的结果不会更新页面。
+若搜索未到达终点，当前分支无解。否则，将当前累计补给与所有新发现顶点的补给相加。由于各地补给均非负，即使一条简单路径无法经过这些顶点中的全部，其补给也不会超过这个和。当上界不超过已知最优值时，便可剪去该分支。
 
-\subsubsection{道路建设}
+设实际访问的搜索状态数为 \(S\)。每次可达性检查需要至多 \(O(|V|+|E|)\) 的时间，搜索时间上界为 \(O(S(|V|+|E|))\)。稠密图中简单路径的数量可能达到阶乘量级。
+
+\subsubsection{Kruskal 算法}
 单位里程造价相同时，使用 Kruskal 算法求解最小生成树。遍历邻接表时只收集 \(u<v\) 的边，确保每条无向边只入堆一次。程序按里程从小到大取出道路，利用并查集维护连通分量，只有当两个端点分属不同分量时才选取该边，随后合并分量。选中的道路达到 \(|V|-1\) 条时形成生成树。若所有边均已处理而边数不足，图不连通。
 
 选边的依据是最小生成树的割性质。对任意尚未连接的分量，跨越该分量与其余顶点的最小权边可以纳入某棵最小生成树。并查集采用双亲数组，沿双亲下标寻找所在分量的根结点。单次查根最坏需要 \(O(|V|)\) 时间，堆的处理需要 \(O(|E|\log |E|)\) 时间。普通查询下，堆、并查集与结果边集合共占 \(O(|V|+|E|)\) 空间。演示模式还保存每一步的已选道路，连通实例中这些记录共包含 \(|V|(|V|-1)/2\) 条道路。
 
-\subsubsection{军营选址}
+\subsubsection{Floyd 算法}
 Floyd 算法用于计算整个图中任意两个顶点间的最短距离。初始距离矩阵 \(d\) 的对角线为零，直接相邻的顶点取里程，不相邻的顶点取无穷大。逐步允许第 \(k\) 个顶点作为中间节点，执行
 \[
 d_{ij}\gets\min\{d_{ij},d_{ik}+d_{kj}\}.
@@ -334,25 +334,41 @@ d_{ij}\gets\min\{d_{ij},d_{ik}+d_{kj}\}.
 \[
 F(u)=\sum_{v\in C}d_{uv}.
 \]
-程序记录各候选地的距离总和及所有取得最小值的地域。若候选地之间不可达，则无可行方案。展示任一方案时，固定目标地域，沿下一站矩阵逐步还原路径，地图对各条路径共用的路段只高亮一次。
+程序记录各候选地的距离总和及所有取得最小值的地域。若候选地之间不可达，则无可行方案。沿下一站矩阵可以逐步还原路径。
 
 距离矩阵部分的时间复杂度为 \(O(|V|^3)\)，矩阵空间为 \(O(|V|^2)\)。实际实现还要还原各候选间的边序列并去重，候选数量和路径长度决定这部分额外开销。
 
-\Needspace{8\baselineskip}
+\subsection{系统功能详细设计}
+\subsubsection{登录、账号和日志管理}
+登录时根据输入的账号查找用户，使用对应记录中的随机盐计算 PBKDF2-SHA256 密码摘要，并与存档中的摘要比较。校验成功后记录当前账号和角色。系统业务接口负责查询研究员记录，新增或编辑时检查身份、账号唯一性以及必填信息。日志管理可以按账号或关键字筛选使用记录，并修改或删除选定日志。账号、日志、地域和道路的关键字搜索均在业务层顺序遍历记录，并用 BF 算法逐字符比较统一大小写后的字符串。登录、退出、数据编辑及完成的查询操作按业务要求记录到使用日志中。管理员编辑或删除日志时不再生成新的日志。
+
+\subsubsection{地域和道路管理}
+地域编辑要求名称非空且唯一，补给为非负整数；道路编辑要求端点不同、无重复边，里程为正数，危险值非负。移动地域只更新地图坐标，原有边权保持不变。
+
+\subsubsection{数据持久化}
+正式存档包含四个 JSON 数组。\code{regions} 按顶点下标保存地名、补给和地图坐标，\code{roads} 保存两端的顶点下标、里程和危险值。\code{users} 保存账号、姓名、性别、年龄、籍贯、角色及密码校验所需的盐和摘要，\code{logs} 按时间倒序保存操作时间、账号和操作内容。
+
+道路端点引用地域数组中的位置，因此读取时先恢复顶点表，再依次插入无向边。账号和地名沿用编辑时的校验规则，图类检查道路端点、权值和重边。保存时，每条道路只取录入方向的边结点，按录入次序做直接插入排序。
+
+\code{QJsonDocument} 负责读写 JSON 文档。每次修改与相应日志一同写入临时文件，\code{QSaveFile} 提交成功后替换目标文件\cite{qtsave}。若写入失败，程序从最近一次成功读写的文件内容中恢复图、用户和日志。
+
+\subsubsection{计算任务与结果管理}
+路径查询要求起点和终点不同，选址要求至少两个互异的候选地。输入有效后，界面调用相应算法并显示结果。用户主动查询成功后按需写入日志，编辑路网引起的自动重算不重复记入日志。路径查询和道路建设仅在演示环境保存回放步骤。
+
+\clearpage
 \section{编码设计}
 \input{classes.tex}
 
-\Needspace{8\baselineskip}
+\clearpage
 \section{测试}\label{sec:testing}
-\subsection{测试方法}
-程序在 macOS ARM64 环境下编译运行。独立算法测试使用四顶点固定图核对五项计算结果，实际结果均与预期一致；四个孤立顶点构成的图无可行结果，无效下标及重复候选输入被拒绝。算法与数据操作的两组自动化测试均通过。
+程序在 macOS ARM64 环境下编译运行。用四顶点小图核对五项计算，再用四个孤立顶点检查不可达情形。算法和数据操作两组自动化测试均通过。以下规划测试使用演示环境中的 12 个地域和 23 条道路。
 
-\subsection{运行测试}
-在独立实例中使用初始研究员账号成功登录（图 \ref{fig:login}）。打开研究员演示的默认数据后，以玉门和江都为固定起终点，分别执行三项路径查询。各项结果见表 \ref{tab:route}，地图与结果面板的显示见图 \ref{fig:distance} 至图 \ref{fig:supply}。
+\subsection{路径查询}
+在研究员工作区将起点设为玉门、终点设为江都，依次选择最短里程、最低危险和最多补给。表 \ref{tab:route} 记录每次查询得到的三项指标，图 \ref{fig:distance} 至图 \ref{fig:supply} 中的蓝线表示相应路线。
 
-\begin{table}[!htbp]
+\begin{table}[H]
 \centering
-\caption{同一虚构样例中三种路径条件的运行结果}\label{tab:route}
+\caption{玉门至江都三种路径的运行结果}\label{tab:route}
 \begin{tabularx}{\linewidth}{@{}X *{3}{>{\centering\arraybackslash}p{3.05cm}}@{}}
 \toprule 查询条件 & 里程（里） & 危险值 & 补给（份）\\\midrule
 最短里程 & 286 & 18 & 288\\
@@ -362,25 +378,55 @@ F(u)=\sum_{v\in C}d_{uv}.
 \end{tabularx}
 \end{table}
 
-表 \ref{tab:route} 中不同条件得到的结果并不相同，体现了同一张图上边权与顶点权的区别。最短里程和最低危险值两组结果分别以不同的边权计算，不能只用里程判断最低危险值查询是否正确。
-\reportfigurerow{distance}{最短里程查询}{risk}{最低危险值查询}
-\reportfigure{supply}{0.485}{最多补给查询}
+将 Dijkstra 的边权从里程换成危险值后，路线增加 29 里，累计危险值从 18 降至 13。两次查询使用同一张图，松弛时比较的累计量不同，最终得到的前驱序列也不同。
+\begin{figure}[H]
+  \centering
+  \begin{minipage}[t]{0.485\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/distance.png}
+    \caption{最短里程查询}\label{fig:distance}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.485\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/risk.png}
+    \caption{最低危险值查询}\label{fig:risk}
+  \end{minipage}
+\end{figure}
+
+\begin{figure}[H]
+  \begin{minipage}{0.485\linewidth}
+    \includegraphics[width=\linewidth]{figures/supply.png}
+    \caption{最多补给查询}\label{fig:supply}
+  \end{minipage}\hfill
+  \begin{minipage}{0.485\linewidth}
+    最多补给路线比最短路线多走 615 里，多获得 455 份补给。回放中，搜索先找到补给为 689 份的路径，回溯后又找到 743 份的路径。全图的补给合计为 743 份，每个地域至多经过一次，因此后一条路径已达到上界。
+  \end{minipage}
+\end{figure}
+
+\clearpage
+\subsection{道路建设与军营选址}
+对完整路网执行道路建设规划，Kruskal 算法选出 11 条道路，总长 756 里（图 \ref{fig:network}）。逐步回放时，每条入选道路连接两个不同的连通分量。初始的 12 个分量经过 11 次合并后只剩一个，全部地域连通。
+
+依次选择玉门、朔方、云中、幽州和陇西作为候选地，比较各地到其余候选地的最短距离之和。五项结果依次为 608、470、495、764 和 529 里。朔方的距离总和最小，与图 \ref{fig:site} 中的推荐结果一致。
+\reportfigurerow{network}{连接全部地域的道路建设方案}{site}{五个候选地中的推荐营址}
 \FloatBarrier
 
-道路建设样例计算得到总里程 756 里（图 \ref{fig:network}）。在地图中依次选择玉门、朔方、云中、幽州和陇西，推荐营址为朔方，距离总和为 470 里（图 \ref{fig:site}）。
-\reportfigurerow{network}{道路建设样例结果}{site}{候选比较样例结果}
+\Needspace{9\baselineskip}
+\subsection{账号、日志与路网数据管理}
+在独立测试目录中加载初始数据。管理员新增研究员账号后，再次提交同名账号，系统拒绝保存。编辑研究员姓名并将密码留空，该账号仍能以原密码登录。使用研究员身份尝试删除账号和日志，系统均拒绝操作。管理员将一条日志的内容改为“修改记录”，按该关键词可找到记录，删除后再次搜索，结果为空。账号与日志管理界面见图 \ref{fig:users}、图 \ref{fig:logs}。
+
+在初始路网中新增孤立地域“新城”，此时无法生成连通全图的建设方案（图 \ref{fig:isolated}）。用一条 10 里的道路将新城接到江都后，总里程增至 766 里（图 \ref{fig:connected}）。新城只有这一条对外道路，任何连通方案都必须包含它。删除新城后，路网恢复为 12 个地域、23 条道路。
+\reportfigurerow{isolated}{新城孤立时的路网}{connected}{新城接入江都后的建设方案}
 \FloatBarrier
 
-在账号与日志管理测试中，新增研究员账号可以登录，重复账号无法保存，普通研究员删除用户和日志的操作被拒绝。编辑后的日志能够按操作内容查询（图 \ref{fig:users}、图 \ref{fig:logs}）。地域与道路管理测试中，新增并接入地域后可重新计算，删除新增地域后恢复原有图规模。编辑道路并重新加载存档，修改结果仍然保留。
+模拟存档写入失败后，删除幽州的操作被撤销，原有路网和日志数量均保持不变。恢复写入后再次删除幽州，将陇西至玉门的里程改为 55 里。重新加载文件，路网中有 11 个地域、20 条道路，从玉门反向查找陇西也得到 55 里。
 
 \FloatBarrier
-\Needspace{8\baselineskip}
 \section{收获与体会}
 通过这次课程设计，我将课堂所学的数据结构与算法应用于实际开发，对如何根据问题选择数据结构、设计算法及分析复杂度有了更具体的认识。在设计完整软件系统的过程中，我也体会到架构设计需要服务于项目目标。合理划分软件的层次和模块，明确各部分的职责和关系，有助于保持项目结构的清晰，使后续开发与维护更有条理。
 
 这次课设也让我对人机协作开发有了进一步的认识。简明且持续更新的工程文档能够帮助 AI 高效理解项目，并对其开发行为形成约束。在借助 AI 开发时，保持对项目总体目标和架构的把握尤为重要，否则连续的局部修补容易使开发偏离原有目标，造成模块职责与层次的混乱。
 
-\Needspace{8\baselineskip}
 \begingroup\raggedright
 \bibliography{references}
 \endgroup

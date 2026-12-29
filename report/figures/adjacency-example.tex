@@ -1,5 +1,5 @@
 \begin{tikzpicture}[
-  font=\small,
+  font=\zihao{-5},
   vertex/.style={circle, draw, line width=.6pt, minimum size=6.8mm, inner sep=0pt},
   record/.style={draw, line width=.6pt, minimum height=.65cm, align=center, inner sep=3pt},
   pointer/.style={-{Stealth[length=2mm,width=1.4mm]}, line width=.6pt},
@@ -27,11 +27,11 @@
   \node (n1) at (5.11,-.24) {\texttt{nullptr}};
   \node (n2) at (2.12,-1.16) {\texttt{nullptr}};
 
-  \draw[pointer] (v0.east) -- node[above,font=\footnotesize] {\texttt{first}} (a0.west);
-  \draw[pointer] (v1.east) -- node[above,font=\footnotesize] {\texttt{first}} (b0.west);
-  \draw[pointer] (v2.east) -- node[above,font=\footnotesize] {\texttt{first}} (c0.west);
-  \draw[pointer] (a0.east) -- node[above,font=\footnotesize] {\texttt{next}} (n0.west);
-  \draw[pointer] (b0.east) -- node[above,font=\footnotesize] {\texttt{next}} (b1.west);
-  \draw[pointer] (b1.east) -- node[above,font=\footnotesize] {\texttt{next}} (n1.west);
-  \draw[pointer] (c0.east) -- node[above,font=\footnotesize] {\texttt{next}} (n2.west);
+  \draw[pointer] (v0.east) -- node[above,font=\diagramnote] {\texttt{first}} (a0.west);
+  \draw[pointer] (v1.east) -- node[above,font=\diagramnote] {\texttt{first}} (b0.west);
+  \draw[pointer] (v2.east) -- node[above,font=\diagramnote] {\texttt{first}} (c0.west);
+  \draw[pointer] (a0.east) -- node[above,font=\diagramnote] {\texttt{next}} (n0.west);
+  \draw[pointer] (b0.east) -- node[above,font=\diagramnote] {\texttt{next}} (b1.west);
+  \draw[pointer] (b1.east) -- node[above,font=\diagramnote] {\texttt{next}} (n1.west);
+  \draw[pointer] (c0.east) -- node[above,font=\diagramnote] {\texttt{next}} (n2.west);
 \end{tikzpicture}
