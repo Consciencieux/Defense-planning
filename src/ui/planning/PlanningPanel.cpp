@@ -132,6 +132,19 @@ void PlanningPanel::buildRouteInputs(QVBoxLayout *side) {
         segments->addWidget(button, 1);
     }
     connect(conditions, &QButtonGroup::idClicked, this, [this](int id) { emit routeChanged(Mode(id)); });
+    auto syncSegmentTheme = [routes] {
+        const bool dark = UiTheme::instance().dark();
+        routes->setProperty("darkTheme", dark);
+        routes->style()->unpolish(routes);
+        routes->style()->polish(routes);
+        for (auto *button : routes->findChildren<QPushButton *>()) {
+            button->setProperty("darkTheme", dark);
+            button->style()->unpolish(button);
+            button->style()->polish(button);
+        }
+    };
+    syncSegmentTheme();
+    connect(&UiTheme::instance(), &UiTheme::changed, this, syncSegmentTheme);
     group->addWidget(routes);
     side->addWidget(inputs);
 }
