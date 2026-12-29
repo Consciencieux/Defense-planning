@@ -75,10 +75,7 @@ void PlanningPage::finishRoad(int index) {
 }
 
 void PlanningPage::setMapHint(const QString &text) {
-    mapHint->setText(text);
-    mapHint->setVisible(!text.isEmpty());
-    hintCard->setVisible(connecting());
-    hintCard->adjustSize();
+    map->setHint(text, connecting());
 }
 
 void PlanningPage::cancelConnection() {
@@ -91,13 +88,13 @@ void PlanningPage::cancelConnection() {
 }
 
 void PlanningPage::mapMenu(int node, int road, QPointF point, QPoint global) {
-    if (toggle->isChecked()) return;
+    if (panel->playbackOpen()) return;
     if (connecting()) {
         cancelConnection();
         return;
     }
     QMenu menu(this);
-    if (task() == 2 && node >= 0 && candidates[node] && answers[Site].vertex >= 0) {
+    if (task() == PlanningTask::Sites && node >= 0 && candidates[node] && answers[Site].vertex >= 0) {
         menu.addAction("查看此处设营方案", this, [this, node] { compareSite(node); });
         menu.addSeparator();
     }

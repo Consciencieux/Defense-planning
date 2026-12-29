@@ -12,27 +12,8 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
 
-    auto *rail = new QFrame;
-    rail->setObjectName(db.admin ? "adminRail" : "plannerRail");
-    rail->setFixedWidth(db.admin ? 208 : 336);
-    auto *side = new QVBoxLayout(rail);
-    side->setContentsMargins(15, 15, 15, 11);
-    side->setSpacing(10);
-    auto *brand = Ui::identity();
-    brand->setContentsMargins(4, 1, 2, 4);
-    side->addLayout(brand);
-    auto *navigation = new QButtonGroup(this);
-    auto add = [&](QString name, int id, QBoxLayout *box) {
-        auto *b = Ui::button(name, db.admin ? "section" : "task");
-        b->setCheckable(true);
-        b->setFixedHeight(db.admin ? 34 : 32);
-        b->setShortcut(QKeySequence(QString("Ctrl+%1").arg(id + 1)));
-        b->setToolTip(name + "  " + b->shortcut().toString(QKeySequence::NativeText));
-        navigation->addButton(b, id);
-        box->addWidget(b, db.admin ? 0 : 1);
-        return b;
-    };
-    const int accountWidth = db.admin ? rail->width() - 86 : 180;
+    constexpr int adminRailWidth = 208;
+    const int accountWidth = db.admin ? adminRailWidth - 86 : 180;
     auto *account = Ui::button("", "accountMenu");
     const QString &displayAccount = db.account;
     account->setText(account->fontMetrics().elidedText(displayAccount, Qt::ElideMiddle, accountWidth).replace("&", "&&"));
@@ -59,10 +40,30 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
         menu->popup(account->mapToGlobal(QPoint(0, -menu->sizeHint().height() - 8)));
     });
     if (db.admin) {
+        auto *rail = new QFrame;
+        rail->setObjectName("adminRail");
+        rail->setFixedWidth(adminRailWidth);
+        auto *side = new QVBoxLayout(rail);
+        side->setContentsMargins(15, 15, 15, 11);
+        side->setSpacing(10);
+        auto *brand = Ui::identity();
+        brand->setContentsMargins(4, 1, 2, 4);
+        side->addLayout(brand);
+        auto *navigation = new QButtonGroup(this);
+        auto add = [&](const QString &name, int id) {
+            auto *button = Ui::button(name, "section");
+            button->setCheckable(true);
+            button->setFixedHeight(34);
+            button->setShortcut(QKeySequence(QString("Ctrl+%1").arg(id + 1)));
+            button->setToolTip(name + "  " + button->shortcut().toString(QKeySequence::NativeText));
+            navigation->addButton(button, id);
+            side->addWidget(button);
+            return button;
+        };
         side->addSpacing(8);
         auto *stack = new QStackedWidget;
-        Ui::glyph(add("研究员管理", 0, side), "people");
-        Ui::glyph(add("使用日志", 1, side), "history");
+        Ui::glyph(add("研究员管理", 0), "people");
+        Ui::glyph(add("使用日志", 1), "history");
         auto *users = new ManagementPage(db, Users);
         auto *logs = new ManagementPage(db, Logs);
         stack->addWidget(users);
@@ -76,15 +77,7 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
         connect(navigation, &QButtonGroup::idClicked, stack, &QStackedWidget::setCurrentIndex);
         navigation->button(0)->setChecked(true);
     } else {
-        auto *tabs = new QHBoxLayout;
-        tabs->setSpacing(2);
-        add("路径查询", 0, tabs);
-        add("道路建设", 1, tabs);
-        add("军营选址", 2, tabs);
-        navigation->button(0)->setChecked(true);
-        side->addLayout(tabs);
-        side->addWidget(Ui::hairline());
-        auto *planning = new PlanningPage(db, navigation, side, this);
+        auto *planning = new PlanningPage(db, this);
         layout->addWidget(planning, 0, 0);
         auto *accountBar = new QFrame;
         accountBar->setObjectName("mapBar");
@@ -96,12 +89,9 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
         auto *inset = new QVBoxLayout;
         inset->setContentsMargins(16, 16, 16, 18);
         inset->setSpacing(12);
-        rail->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Maximum);
-        inset->addWidget(rail, 0, Qt::AlignLeft | Qt::AlignTop);
         inset->addStretch();
         inset->addWidget(accountBar, 0, Qt::AlignLeft | Qt::AlignBottom);
         layout->addLayout(inset, 0, 0);
-        rail->raise();
         accountBar->raise();
     }
 }
