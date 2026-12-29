@@ -1,4 +1,3 @@
-#include "Terrain.h"
 #include "Atlas.h"
 #include "ui/Theme.h"
 #include <QtWidgets>
@@ -7,6 +6,7 @@
 
 namespace {
 constexpr qreal maximumScale = 4.0;
+constexpr QRect terrainBounds(-570, -320, 1900, 1280);
 }
 
 Atlas::Atlas(Store &store, QWidget *parent) : QGraphicsView(parent), db(store) {
@@ -232,7 +232,12 @@ void Atlas::drawBackground(QPainter *painter, const QRectF &area) {
     const bool dark = UiTheme::instance().dark();
     const bool showSupply = layer == 3;
     const auto &c = UiTheme::instance().palette();
-    drawTerrain(p, area, dark);
+    static const QImage lightMap(":/resources/terrain/light.png"), darkMap(":/resources/terrain/dark.png");
+    p.save();
+    p.fillRect(area, dark ? QColor("#272c36") : QColor("#f5f3eb"));
+    p.setRenderHint(QPainter::SmoothPixmapTransform);
+    p.drawImage(terrainBounds.topLeft(), dark ? darkMap : lightMap);
+    p.restore();
     const QColor ink(dark ? "#dce4ee" : "#475260"), halo(dark ? "#202731" : "#fffefa");
     const QColor primary = c.startMarker;
     const QColor edge(dark ? "#414956" : "#d3cfc0"), road(dark ? "#555f6e" : "#fffefd");

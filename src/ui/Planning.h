@@ -18,10 +18,8 @@ class PlanningPage : public QWidget {
     QSlider *scrubber;
     QPushButton *option[3]{};
     QLabel *value[3]{};
-    void showComponents();
     Result answers[5];
     QTimer timer;
-    int generation = 0;
     bool busy = false;
     Mode routeMode = Distance, previousRoute = Distance;
     int moving = -1;
@@ -33,6 +31,9 @@ class PlanningPage : public QWidget {
     };
     Array<Move> moves;
     int cursor = 0;
+    std::jthread worker;
+
+    void selectRegion(int index);
     bool moveRegion(int node, QPointF target);
     void refreshSearch();
     void placeAt(QPointF);
@@ -40,7 +41,6 @@ class PlanningPage : public QWidget {
     void connectFrom(int);
     void clearRoutes();
     void compareSite(int);
-    std::jthread worker;
 
     int task() const { return taskGroup->checkedId(); }
     Mode currentMode() const { return task() == 1 ? Network : task() == 2 ? Site : routeMode; }
@@ -48,7 +48,11 @@ class PlanningPage : public QWidget {
     void cancelConnection();
     void routeInputsChanged();
     void buildMap();
+    void buildSearch(QBoxLayout *);
+    void buildZoom(QBoxLayout *);
     void buildSide(QVBoxLayout *);
+    void buildRouteInputs(QVBoxLayout *);
+    void buildPlayback(QVBoxLayout *);
     void refresh(bool record);
     void selectRoute(Mode);
     void startSupply();

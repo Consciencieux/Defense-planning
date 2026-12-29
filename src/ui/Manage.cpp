@@ -1,11 +1,9 @@
 #include "Manage.h"
-#include "Controls.h"
-#include "Icons.h"
-#include "Theme.h"
+#include "Workspace.h"
 #include <algorithm>
 
 namespace {
-const Array<QString> nouns{"地域", "道路", "研究员", "日志"};
+const QString nouns[]{"地域", "道路", "研究员", "日志"};
 
 bool persist(QWidget *parent, Store &db, Store data, const QString &event) {
     if (auto error = db.commit(std::move(data), event); !error.isEmpty()) {
@@ -46,9 +44,9 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
     Ui::focusSearch(this, searchField);
     const QColor mutedColor = UiTheme::instance().palette().textMuted;
     QAction *searchIcon =
-        searchField->addAction(Ui::lineIcon(Ui::LineIcon::Search, mutedColor), QLineEdit::LeadingPosition);
+        searchField->addAction(Ui::lineIcon("search", mutedColor), QLineEdit::LeadingPosition);
     QAction *clearIcon =
-        searchField->addAction(Ui::lineIcon(Ui::LineIcon::Close, mutedColor), QLineEdit::TrailingPosition);
+        searchField->addAction(Ui::lineIcon("close", mutedColor), QLineEdit::TrailingPosition);
     clearIcon->setVisible(false);
     clearIcon->setToolTip("清除搜索");
     connect(clearIcon, &QAction::triggered, searchField, &QLineEdit::clear);
@@ -70,15 +68,15 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
     header->addWidget(editButton);
     header->addWidget(removeButton);
     connect(&UiTheme::instance(), &UiTheme::changed, this, [searchIcon, clearIcon] {
-        searchIcon->setIcon(Ui::lineIcon(Ui::LineIcon::Search, UiTheme::instance().palette().textMuted));
-        clearIcon->setIcon(Ui::lineIcon(Ui::LineIcon::Close, UiTheme::instance().palette().textMuted));
+        searchIcon->setIcon(Ui::lineIcon("search", UiTheme::instance().palette().textMuted));
+        clearIcon->setIcon(Ui::lineIcon("close", UiTheme::instance().palette().textMuted));
     });
     if (kind == Users) {
         auto *addButton = Ui::button("新增研究员", "primary");
         addButton->setFixedHeight(32);
         addButton->setIconSize(QSize(14, 14));
         auto updateIcon = [addButton] {
-            addButton->setIcon(Ui::lineIcon(Ui::LineIcon::Plus, UiTheme::instance().palette().accentButtonText));
+            addButton->setIcon(Ui::lineIcon("plus", UiTheme::instance().palette().accentButtonText));
         };
         updateIcon();
         connect(&UiTheme::instance(), &UiTheme::changed, addButton, updateIcon);
@@ -338,16 +336,39 @@ bool removeMapRecord(QWidget *parent, Store &db, Kind kind, int index) {
     return persist(parent, db, std::move(data), "删除" + nouns[kind] + " " + name);
 }
 
-bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location, int first, int second) {
-    bool create = row < 0;
-    QDialog dialog(parent);
-    dialog.setObjectName("editorDialog");
-    dialog.setWindowTitle((create ? "新增" : "编辑") + nouns[kind]);
-    dialog.setMinimumWidth(460);
-    auto *outer = new QVBoxLayout(&dialog);
+namespace {
+// 四类表单共用窗口、错误提示和存档流程，各自负责字段与校验。
+class Editor : public QDialog {
+    Store &db;
+    const int row;
+    const bool create;
+    QFormLayout *form = new QFormLayout;
+    QPushButton *save = Ui::button("保存", "primary");
+    QLabel *error = Ui::label("", "error");
+    QMetaObject::Connection clearError;
+
+    QLineEdit *field(const QString &label, const QString &value);
+    QSpinBox *number(const QString &label, int value, int low, int high = 999999);
+    QComboBox *combo(const QString &label, const Array<QString> &list, int index);
+    void fail(QWidget *invalid, const QString &reason);
+    void commit(Store &data, const QString &item = {});
+
+  public:
+    Editor(QWidget *parent, Store &store, Kind kind, int index);
+    void region(QPointF location);
+    void road(int first, int second);
+    void userForm();
+    void logForm();
+};
+
+Editor::Editor(QWidget *parent, Store &store, Kind kind, int index)
+    : QDialog(parent), db(store), row(index), create(row < 0) {
+    setObjectName("editorDialog");
+    setWindowTitle((create ? "新增" : "编辑") + nouns[kind]);
+    setMinimumWidth(460);
+    auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(28, 24, 28, 22);
     outer->setSpacing(12);
-    auto *form = new QFormLayout;
     form->setRowWrapPolicy(QFormLayout::DontWrapRows);
     form->setLabelAlignment(Qt::AlignLeft | Qt::AlignVCenter);
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
@@ -361,186 +382,197 @@ bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location
     }
     outer->addLayout(form);
 
-    QWidget *invalid = nullptr;
-    auto fail = [&](QWidget *field, QString reason) {
-        invalid = field;
-        return reason;
-    };
-    auto field = [&](const QString &label, const QString &value) {
-        auto *input = new QLineEdit(value);
-        input->setMaxLength(64);
-        input->setAccessibleName(label);
-        form->addRow(Ui::label(label, "fieldLabel"), input);
-        return input;
-    };
-    auto number = [&](const QString &label, int value, int low, int high = 999999) {
-        auto *input = new QSpinBox;
-        input->setRange(low, high);
-        input->setValue(value);
-        input->setAccessibleName(label);
-        form->addRow(Ui::label(label, "fieldLabel"), input);
-        return input;
-    };
-    auto combo = [&](const QString &label, const Array<QString> &list, int index) {
-        auto *input = new QComboBox;
-        for (const auto &text : list) input->addItem(text);
-        input->setCurrentIndex(index);
-        input->setAccessibleName(label);
-        form->addRow(Ui::label(label, "fieldLabel"), input);
-        return input;
-    };
-
-    Store data = db;
-    auto &graph = data.graph;
-    std::function<QString()> apply;
-    QString item;
-    if (kind == Regions) {
-        auto *name = field("地名", create ? QString() : db.name(row));
-        auto *supply = number("补给（份）", create ? 0 : graph.regions[row].supply, 0);
-        apply = [&, name, supply]() -> QString {
-            item = name->text().trimmed();
-            if (item.isEmpty()) return fail(name, "请输入地名。");
-            for (int i = 0; i < int(graph.regions.size()); ++i)
-                if (i != row && db.name(i) == item) return fail(name, "该地名已存在。");
-            Region region{item.toStdString(), supply->value()};
-            if (create) {
-                graph.regions.push_back(region);
-                data.positions.push_back(location);
-            } else {
-                graph.regions[row] = region;
-            }
-            return {};
-        };
-    } else if (kind == Roads) {
-        Array<QString> names;
-        for (int i = 0; i < data.positions.size(); ++i)
-            names.push_back(db.name(i));
-        if (names.size() < 2) {
-            QMessageBox::information(parent, "新增道路", "请先添加至少两个地域。");
-            return false;
-        }
-        auto road = create ? Road{first, second, 1, 0} : graph.roads[row];
-        auto *a = combo("起点", names, road.a), *b = combo("终点", names, road.b);
-        auto *length = number("里程（里）", road.length, 1), *risk = number("危险值", road.risk, 0);
-        apply = [&, a, b, length, risk]() -> QString {
-            Road value{a->currentIndex(), b->currentIndex(), length->value(), risk->value()};
-            if (value.a == value.b) return fail(b, "道路两端必须选择不同地域。");
-            if (graph.findRoad(value.a, value.b, row) >= 0)
-                return fail(b, "这两个地域之间已有道路。");
-            item = db.roadName(value);
-            if (create)
-                graph.roads.push_back(value);
-            else
-                graph.roads[row] = value;
-            return {};
-        };
-    } else if (kind == Users) {
-        auto user = create ? User{} : data.users[row];
-        auto *id = field("账号", user.id);
-        auto *password = field("密码", {});
-        password->setEchoMode(QLineEdit::Password);
-        if (!create) password->setPlaceholderText("留空则保留原密码");
-        auto *reveal = new QCheckBox("显示密码");
-        QLineEdit *confirm = nullptr;
-        if (create) {
-            confirm = field("确认密码", {});
-            confirm->setEchoMode(QLineEdit::Password);
-        }
-        form->addRow(new QLabel, reveal);
-        QObject::connect(reveal, &QCheckBox::toggled, &dialog, [password, confirm](bool on) {
-            const auto mode = on ? QLineEdit::Normal : QLineEdit::Password;
-            password->setEchoMode(mode);
-            if (confirm) confirm->setEchoMode(mode);
-        });
-        auto *name = field("姓名", user.name);
-        Array<QString> options{"男", "女", "未填写"};
-        auto *gender = combo("性别", options, create ? 2 : options.indexOf(user.gender));
-        auto *age = number("年龄", user.age, 1, 150);
-        auto *home = field("籍贯", user.home);
-        apply = [&, id, password, confirm, name, gender, age, home, user]() mutable -> QString {
-            item = id->text().trimmed();
-            if (item.isEmpty()) return fail(id, "请输入账号。");
-            if (create) {
-                if (password->text().isEmpty()) return fail(password, "请输入密码。");
-                if (confirm->text().isEmpty()) return fail(confirm, "请再次输入密码。");
-                if (password->text() != confirm->text()) return fail(confirm, "两次输入的密码不一致。");
-            }
-            if (name->text().trimmed().isEmpty()) return fail(name, "请输入姓名。");
-            if (home->text().trimmed().isEmpty()) return fail(home, "请输入籍贯。");
-            for (int i = 0; i < data.users.size(); ++i)
-                if ((create || i != row) && data.users[i].id == item) return fail(id, "该账号已存在。");
-            user.id = item;
-            user.name = name->text().trimmed();
-            user.home = home->text().trimmed();
-            user.age = age->value();
-            user.gender = gender->currentText();
-            if (!password->text().isEmpty()) Store::setPassword(user, password->text());
-            if (create)
-                data.users.push_back(user);
-            else
-                data.users[row] = user;
-            return {};
-        };
-    } else {
-        auto *event = new QPlainTextEdit;
-        event->setPlainText(data.logs[row].event);
-        event->setAccessibleName("操作记录");
-        form->addRow(Ui::label("操作记录", "fieldLabel"), event);
-        apply = [&, event]() -> QString {
-            if (event->toPlainText().trimmed().isEmpty()) return fail(event, "请输入操作记录。");
-            data.logs[row].event = event->toPlainText();
-            return {};
-        };
-    }
-
-    auto *error = Ui::label("", "error");
-    error->setParent(&dialog);
+    error->setParent(this);
     error->setWordWrap(true);
     error->hide();
-    QMetaObject::Connection clearError;
     outer->addSpacing(2);
     outer->addWidget(Ui::hairline());
     outer->addSpacing(2);
     auto *actions = new QHBoxLayout;
     actions->addStretch();
-    auto *cancel = Ui::button("取消"), *ok = Ui::button("保存", "primary");
+    auto *cancel = Ui::button("取消");
     cancel->setFixedSize(76, 32);
-    ok->setFixedSize(76, 32);
-    ok->setDefault(true);
+    save->setFixedSize(76, 32);
+    save->setDefault(true);
     actions->addWidget(cancel);
-    actions->addWidget(ok);
+    actions->addWidget(save);
     outer->addLayout(actions);
-    QObject::connect(cancel, &QPushButton::clicked, &dialog, &QDialog::reject);
-    QObject::connect(ok, &QPushButton::clicked, &dialog, [&] {
-        data = db;
-        auto reason = apply();
-        if (!reason.isEmpty()) {
-            QObject::disconnect(clearError);
-            int index;
-            QFormLayout::ItemRole role;
-            form->getWidgetPosition(invalid, &index, &role);
-            if (form->indexOf(error) >= 0) {
-                auto old = form->takeRow(error);
-                delete old.fieldItem;
-                form->getWidgetPosition(invalid, &index, &role);
-            }
-            form->insertRow(index + 1, error);
-            error->setText(reason);
-            error->show();
-            invalid->setFocus();
-            if (auto *edit = qobject_cast<QLineEdit *>(invalid))
-                clearError = QObject::connect(edit, &QLineEdit::textChanged, error, &QWidget::hide);
-            else if (auto *text = qobject_cast<QPlainTextEdit *>(invalid))
-                clearError = QObject::connect(text, &QPlainTextEdit::textChanged, error, &QWidget::hide);
-            else
-                clearError = QObject::connect(qobject_cast<QComboBox *>(invalid), &QComboBox::currentIndexChanged,
-                                              error, &QWidget::hide);
-            return;
+    QObject::connect(cancel, &QPushButton::clicked, this, &QDialog::reject);
+}
+
+void Editor::commit(Store &data, const QString &item) {
+    const QString event = item.isEmpty() ? QString() : windowTitle() + " " + item;
+    if (persist(this, db, std::move(data), event)) accept();
+}
+
+void Editor::fail(QWidget *invalid, const QString &reason) {
+    disconnect(clearError);
+    if (form->indexOf(error) >= 0) delete form->takeRow(error).fieldItem;
+    int index;
+    QFormLayout::ItemRole role;
+    form->getWidgetPosition(invalid, &index, &role);
+    form->insertRow(index + 1, error);
+    error->setText(reason);
+    error->show();
+    invalid->setFocus();
+    if (auto *edit = qobject_cast<QLineEdit *>(invalid))
+        clearError = QObject::connect(edit, &QLineEdit::textChanged, error, &QWidget::hide);
+    else if (auto *text = qobject_cast<QPlainTextEdit *>(invalid))
+        clearError = QObject::connect(text, &QPlainTextEdit::textChanged, error, &QWidget::hide);
+    else
+        clearError = QObject::connect(qobject_cast<QComboBox *>(invalid), &QComboBox::currentIndexChanged,
+                                      error, &QWidget::hide);
+}
+
+QLineEdit *Editor::field(const QString &label, const QString &value) {
+    auto *input = new QLineEdit(value);
+    input->setMaxLength(64);
+    input->setAccessibleName(label);
+    form->addRow(Ui::label(label, "fieldLabel"), input);
+    return input;
+}
+
+QSpinBox *Editor::number(const QString &label, int value, int low, int high) {
+    auto *input = new QSpinBox;
+    input->setRange(low, high);
+    input->setValue(value);
+    input->setAccessibleName(label);
+    form->addRow(Ui::label(label, "fieldLabel"), input);
+    return input;
+}
+
+QComboBox *Editor::combo(const QString &label, const Array<QString> &list, int index) {
+    auto *input = new QComboBox;
+    for (const auto &text : list) input->addItem(text);
+    input->setCurrentIndex(index);
+    input->setAccessibleName(label);
+    form->addRow(Ui::label(label, "fieldLabel"), input);
+    return input;
+}
+
+void Editor::region(QPointF location) {
+    auto *name = field("地名", create ? QString() : db.name(row));
+    auto *supply = number("补给（份）", create ? 0 : db.graph.regions[row].supply, 0);
+    connect(save, &QPushButton::clicked, this, [=, this] {
+        const QString item = name->text().trimmed();
+        if (item.isEmpty()) return fail(name, "请输入地名。");
+        for (int i = 0; i < db.graph.regions.size(); ++i)
+            if (i != row && db.name(i) == item) return fail(name, "该地名已存在。");
+        Store data = db;
+        auto &graph = data.graph;
+        Region region{item.toStdString(), supply->value()};
+        if (create) {
+            graph.regions.push_back(region);
+            data.positions.push_back(location);
+        } else {
+            graph.regions[row] = region;
         }
-        if (kind == Regions || kind == Roads) data.graph.build();
-        if (persist(&dialog, db, std::move(data),
-                    kind == Logs ? QString() : (create ? "新增" : "编辑") + nouns[kind] + " " + item))
-            dialog.accept();
+        graph.build();
+        commit(data, item);
     });
-    return dialog.exec() == QDialog::Accepted;
+}
+
+void Editor::road(int first, int second) {
+    Array<QString> names;
+    for (int i = 0; i < db.positions.size(); ++i)
+        names.push_back(db.name(i));
+    auto road = create ? Road{first, second, 1, 0} : db.graph.roads[row];
+    auto *a = combo("起点", names, road.a), *b = combo("终点", names, road.b);
+    auto *length = number("里程（里）", road.length, 1), *risk = number("危险值", road.risk, 0);
+    connect(save, &QPushButton::clicked, this, [=, this] {
+        Road value{a->currentIndex(), b->currentIndex(), length->value(), risk->value()};
+        if (value.a < 0 || value.b < 0 || value.a == value.b) return fail(b, "道路两端必须选择不同地域。");
+        if (db.graph.findRoad(value.a, value.b, row) >= 0)
+            return fail(b, "这两个地域之间已有道路。");
+        const QString item = db.roadName(value);
+        Store data = db;
+        auto &graph = data.graph;
+        if (create)
+            graph.roads.push_back(value);
+        else
+            graph.roads[row] = value;
+        graph.build();
+        commit(data, item);
+    });
+}
+
+void Editor::userForm() {
+    auto user = create ? User{} : db.users[row];
+    auto *id = field("账号", user.id);
+    auto *password = field("密码", {});
+    password->setEchoMode(QLineEdit::Password);
+    if (!create) password->setPlaceholderText("留空则保留原密码");
+    auto *reveal = new QCheckBox("显示密码");
+    QLineEdit *confirm = nullptr;
+    if (create) {
+        confirm = field("确认密码", {});
+        confirm->setEchoMode(QLineEdit::Password);
+    }
+    form->addRow(new QLabel, reveal);
+    QObject::connect(reveal, &QCheckBox::toggled, this, [password, confirm](bool on) {
+        const auto mode = on ? QLineEdit::Normal : QLineEdit::Password;
+        password->setEchoMode(mode);
+        if (confirm) confirm->setEchoMode(mode);
+    });
+    auto *name = field("姓名", user.name);
+    Array<QString> options{"男", "女", "未填写"};
+    auto *gender = combo("性别", options, create ? 2 : options.indexOf(user.gender));
+    auto *age = number("年龄", user.age, 1, 150);
+    auto *home = field("籍贯", user.home);
+    connect(save, &QPushButton::clicked, this, [=, this] {
+        const QString item = id->text().trimmed();
+        if (item.isEmpty()) return fail(id, "请输入账号。");
+        if (create) {
+            if (password->text().isEmpty()) return fail(password, "请输入密码。");
+            if (confirm->text().isEmpty()) return fail(confirm, "请再次输入密码。");
+            if (password->text() != confirm->text()) return fail(confirm, "两次输入的密码不一致。");
+        }
+        if (name->text().trimmed().isEmpty()) return fail(name, "请输入姓名。");
+        if (home->text().trimmed().isEmpty()) return fail(home, "请输入籍贯。");
+        for (int i = 0; i < db.users.size(); ++i)
+            if ((create || i != row) && db.users[i].id == item) return fail(id, "该账号已存在。");
+        Store data = db;
+        User updated = create ? User{} : data.users[row];
+        updated.id = item;
+        updated.name = name->text().trimmed();
+        updated.home = home->text().trimmed();
+        updated.age = age->value();
+        updated.gender = gender->currentText();
+        if (!password->text().isEmpty()) Store::setPassword(updated, password->text());
+        if (create)
+            data.users.push_back(updated);
+        else
+            data.users[row] = updated;
+        commit(data, item);
+    });
+}
+
+void Editor::logForm() {
+    auto *event = new QPlainTextEdit;
+    event->setPlainText(db.logs[row].event);
+    event->setAccessibleName("操作记录");
+    form->addRow(Ui::label("操作记录", "fieldLabel"), event);
+    connect(save, &QPushButton::clicked, this, [=, this] {
+        if (event->toPlainText().trimmed().isEmpty()) return fail(event, "请输入操作记录。");
+        Store data = db;
+        data.logs[row].event = event->toPlainText();
+        commit(data);
+    });
+}
+
+} // namespace
+
+bool editRecord(QWidget *parent, Store &db, Kind kind, int row, QPointF location, int first, int second) {
+    if (kind == Roads && db.positions.size() < 2) {
+        QMessageBox::information(parent, "新增道路", "请先添加至少两个地域。");
+        return false;
+    }
+    Editor editor(parent, db, kind, row);
+    switch (kind) {
+    case Regions: editor.region(location); break;
+    case Roads: editor.road(first, second); break;
+    case Users: editor.userForm(); break;
+    case Logs: editor.logForm(); break;
+    }
+    return editor.exec() == QDialog::Accepted;
 }

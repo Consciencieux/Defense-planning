@@ -1,10 +1,22 @@
 #pragma once
 #include "Controls.h"
 #include "Theme.h"
-#include "Icons.h"
+#include <QSvgRenderer>
 
 namespace Ui {
-inline void glyph(QPushButton *button, LineIcon icon) {
+inline QIcon lineIcon(const QString &name, const QColor &color) {
+    QSvgRenderer svg(":/resources/icons/" + name + ".svg");
+    QPixmap image(svg.defaultSize() * 4);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    svg.render(&painter);
+    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    painter.fillRect(image.rect(), color);
+    painter.end();
+    return QIcon(image);
+}
+
+inline void glyph(QPushButton *button, QString icon) {
     auto update = [=] {
         auto &c = UiTheme::instance().palette();
         button->setIcon(lineIcon(icon, button->isChecked() ? c.accent : c.textMuted));
@@ -19,7 +31,7 @@ inline QPushButton *themeButton() {
     theme->setFixedSize(28, 28);
     auto update = [theme] {
         auto &t = UiTheme::instance();
-        theme->setIcon(lineIcon(t.dark() ? LineIcon::Sun : LineIcon::Moon, t.palette().textMuted));
+        theme->setIcon(lineIcon(t.dark() ? "sun" : "moon", t.palette().textMuted));
         theme->setToolTip(t.dark() ? "切换浅色模式" : "切换深色模式");
         theme->setAccessibleName(theme->toolTip());
     };
@@ -33,7 +45,7 @@ inline QHBoxLayout *identity() {
     auto *row = new QHBoxLayout;
     row->setSpacing(9);
     auto *logo = label();
-    logo->setPixmap(lineIcon(LineIcon::Map, Qt::white).pixmap(QSize(28, 28), qApp->devicePixelRatio()));
+    logo->setPixmap(QIcon(":/resources/icons/map.svg").pixmap(QSize(28, 28), qApp->devicePixelRatio()));
     row->addWidget(logo);
     row->addWidget(label("大周防务", "appTitle"));
     row->addStretch();
