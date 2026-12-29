@@ -1,6 +1,6 @@
 #include "Window.h"
 #include "Manage.h"
-#include "Planning.h"
+#include "planning/Planning.h"
 #include "Workspace.h"
 
 Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
@@ -12,76 +12,88 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
 
-    auto *rail = new QFrame;
-    rail->setObjectName(db.admin ? "adminRail" : "plannerRail");
-    rail->setFixedWidth(db.admin ? 208 : 336);
-    auto *side = new QVBoxLayout(rail);
-    side->setContentsMargins(15, 15, 15, 11);
-    side->setSpacing(10);
-    auto *brand = Ui::identity();
-    brand->setContentsMargins(4, 1, 2, 4);
-    side->addLayout(brand);
-    auto *navigation = new QButtonGroup(this);
-    auto add = [&](QString name, int id, QBoxLayout *box) {
-        auto *b = Ui::button(name, db.admin ? "section" : "task");
-        b->setCheckable(true);
-        b->setFixedHeight(db.admin ? 34 : 32);
-        b->setShortcut(QKeySequence(QString("Ctrl+%1").arg(id + 1)));
-        b->setToolTip(name + "  " + b->shortcut().toString(QKeySequence::NativeText));
-        navigation->addButton(b, id);
-        box->addWidget(b, db.admin ? 0 : 1);
-        return b;
-    };
+    constexpr int adminRailWidth = 208;
+    const int accountWidth = db.admin ? adminRailWidth - 86 : 180;
+    auto *account = Ui::button("", "accountMenu");
+    const QString &displayAccount = db.account;
+    account->setText(account->fontMetrics().elidedText(displayAccount, Qt::ElideMiddle, accountWidth).replace("&", "&&"));
+    account->setAccessibleName("账号菜单：" + displayAccount);
+    account->setToolTip(displayAccount);
+    account->setFixedHeight(36);
+    account->setIconSize(QSize(20, 20));
+    Ui::glyph(account, "user");
+
+    auto *menu = new QMenu(account);
+    menu->setObjectName("accountOptions");
+    auto *appearance = menu->addAction(QString(), [] { UiTheme::instance().toggle(); });
+    menu->addSeparator();
+    auto *logout = menu->addAction("退出登录", this, &QDialog::accept);
+    connect(menu, &QMenu::aboutToShow, account, [account] { account->setDown(true); });
+    connect(menu, &QMenu::aboutToHide, account, [account] { account->setDown(false); });
+    connect(account, &QPushButton::clicked, menu, [account, menu, appearance, logout] {
+        auto &theme = UiTheme::instance();
+        const auto color = theme.palette().textMuted;
+        appearance->setText(theme.dark() ? "切换浅色模式" : "切换深色模式");
+        appearance->setIcon(Ui::lineIcon(theme.dark() ? "sun" : "moon", color));
+        logout->setIcon(Ui::lineIcon("logout", color));
+        menu->setMinimumWidth(qMax(156, account->width()));
+        menu->popup(account->mapToGlobal(QPoint(0, -menu->sizeHint().height() - 8)));
+    });
     if (db.admin) {
+        auto *rail = new QFrame;
+        rail->setObjectName("adminRail");
+        rail->setFixedWidth(adminRailWidth);
+        auto *side = new QVBoxLayout(rail);
+        side->setContentsMargins(15, 15, 15, 11);
+        side->setSpacing(10);
+        auto *brand = Ui::identity();
+        brand->setContentsMargins(4, 1, 2, 4);
+        side->addLayout(brand);
+        auto *navigation = new QButtonGroup(this);
+        auto add = [&](const QString &name, int id) {
+            auto *button = Ui::button(name, "section");
+            button->setCheckable(true);
+            button->setFixedHeight(34);
+            button->setShortcut(QKeySequence(QString("Ctrl+%1").arg(id + 1)));
+            button->setToolTip(name + "  " + button->shortcut().toString(QKeySequence::NativeText));
+            navigation->addButton(button, id);
+            side->addWidget(button);
+            return button;
+        };
         side->addSpacing(8);
         auto *stack = new QStackedWidget;
-        Ui::glyph(add("研究员管理", 0, side), "people");
-        Ui::glyph(add("使用日志", 1, side), "history");
+        Ui::glyph(add("研究员管理", 0), "people");
+        Ui::glyph(add("使用日志", 1), "history");
         auto *users = new ManagementPage(db, Users);
         auto *logs = new ManagementPage(db, Logs);
         stack->addWidget(users);
         stack->addWidget(logs);
         connect(users, &ManagementPage::changed, logs, &ManagementPage::refresh);
         side->addStretch();
+        side->addWidget(Ui::hairline());
+        side->addWidget(account);
         layout->addWidget(stack, 0, 1);
         layout->addWidget(rail, 0, 0);
         connect(navigation, &QButtonGroup::idClicked, stack, &QStackedWidget::setCurrentIndex);
         navigation->button(0)->setChecked(true);
     } else {
-        auto *tabs = new QHBoxLayout;
-        tabs->setSpacing(2);
-        add("路径查询", 0, tabs);
-        add("道路建设", 1, tabs);
-        add("军营选址", 2, tabs);
-        navigation->button(0)->setChecked(true);
-        side->addLayout(tabs);
-        side->addWidget(Ui::hairline());
-        auto *planning = new PlanningPage(db, navigation, side, this);
+        auto *planning = new PlanningPage(db, this);
         layout->addWidget(planning, 0, 0);
-        auto *inset = new QHBoxLayout;
-        inset->setContentsMargins(16, 16, 16, 16);
-        inset->addWidget(rail, 0, Qt::AlignTop);
-        rail->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Maximum);
+        auto *accountBar = new QFrame;
+        accountBar->setObjectName("mapBar");
+        auto *foot = new QHBoxLayout(accountBar);
+        foot->setContentsMargins(4, 4, 4, 4);
+        foot->addWidget(account);
+        accountBar->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+
+        auto *inset = new QVBoxLayout;
+        inset->setContentsMargins(16, 16, 16, 18);
+        inset->setSpacing(12);
         inset->addStretch();
+        inset->addWidget(accountBar, 0, Qt::AlignLeft | Qt::AlignBottom);
         layout->addLayout(inset, 0, 0);
-        rail->raise();
+        accountBar->raise();
     }
-    side->addWidget(Ui::hairline());
-    auto *foot = new QHBoxLayout;
-    auto *account = Ui::label("", "muted");
-    account->setTextFormat(Qt::PlainText);
-    account->setText(account->fontMetrics().elidedText(db.account, Qt::ElideMiddle, rail->width() - 86));
-    account->setToolTip(db.account);
-    auto *logout = Ui::button("", "iconButton");
-    logout->setAccessibleName("退出登录");
-    logout->setToolTip("退出登录");
-    logout->setFixedSize(28, 28);
-    Ui::glyph(logout, "logout");
-    connect(logout, &QPushButton::clicked, this, &QDialog::accept);
-    foot->addWidget(account, 1);
-    foot->addWidget(logout);
-    foot->setContentsMargins(6, 0, 2, 0);
-    side->addLayout(foot);
 }
 
 void Window::keyPressEvent(QKeyEvent *event) {

@@ -14,8 +14,8 @@ endif()
 add_library(planner src/core/Graph.cpp src/algorithms/Plan.cpp)
 target_include_directories(planner PUBLIC src)
 qt_add_executable(Dazhou MACOSX_BUNDLE WIN32 src/main.cpp src/storage/Store.cpp
-    src/map/Atlas.cpp src/ui/Theme.cpp src/ui/Window.cpp src/ui/Login.cpp src/ui/Planning.cpp src/ui/Manage.cpp
-    src/ui/Editing.cpp src/ui/Editor.cpp src/ui/Workspace.h)
+    src/map/Atlas.cpp src/map/AtlasRender.cpp src/ui/Theme.cpp src/ui/Window.cpp src/ui/Login.cpp src/ui/planning/Planning.cpp src/ui/planning/PlanningPanel.cpp src/ui/planning/PlanningMap.cpp src/ui/Manage.cpp
+    src/ui/planning/Editing.cpp src/ui/Editor.cpp src/ui/Workspace.h)
 file(GLOB artwork CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
     resources/icons/*.svg resources/terrain/*.png)
 qt_add_resources(Dazhou files PREFIX "/" FILES data/atlas.json resources/theme.qss ${artwork})

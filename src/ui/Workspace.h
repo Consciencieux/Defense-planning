@@ -49,7 +49,6 @@ inline QHBoxLayout *identity() {
     row->addWidget(logo);
     row->addWidget(label("大周防务", "appTitle"));
     row->addStretch();
-    row->addWidget(themeButton());
     return row;
 }
 } // namespace Ui

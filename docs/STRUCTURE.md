@@ -11,7 +11,8 @@ course-design/
 │   ├── core/          # 数据模型
 │   ├── algorithms/    # 规划算法
 │   ├── storage/       # 存档
-│   ├── ui/            # 窗口、组件和主题
+│   ├── ui/            # 窗口、管理、主题及共享界面控件
+│   │   └── planning/  # 规划工作区、面板、地图工具与编辑
 │   ├── map/           # 地图绘制与交互
 │   └── main.cpp
 ├── resources/
