@@ -1,5 +1,9 @@
 % !LW recipe = latexmk (xelatex)
-\documentclass[UTF8,a4paper,zihao=5,fontset=none]{ctexart}
+\ifdefined\ReleaseReport
+  \documentclass[UTF8,a4paper,zihao=5,fontset=fandol]{ctexart}
+\else
+  \documentclass[UTF8,a4paper,zihao=5,fontset=none]{ctexart}
+\fi
 \PassOptionsToPackage{obeyspaces,spaces}{url}
 \usepackage[a4paper,top=2.6cm,bottom=2.5cm,left=2.6cm,right=2.6cm]{geometry}
 \usepackage{fontspec,amsmath,amssymb,graphicx,booktabs,tabularx,longtable,array,caption,tocloft,enumitem,xurl,float,needspace,placeins}
@@ -9,6 +13,10 @@
 \usepackage[hidelinks]{hyperref}
 \bibliographystyle{gbt7714-numerical}
 \renewcommand{\bibsection}{\section{参考文献}}
+\ifdefined\ReleaseReport
+\setmainfont{texgyretermes}[Extension=.otf,UprightFont=*-regular,BoldFont=*-bold,ItalicFont=*-italic,BoldItalicFont=*-bolditalic]
+\setmonofont{texgyretermes-regular.otf}
+\else
 \setmainfont{Times New Roman}
 \setCJKmainfont[BoldFont={Songti SC Bold}]{Songti SC}
 \setCJKmonofont{STFangsong}
@@ -19,6 +27,7 @@
 \newcommand{\heiti}{\CJKfamily{zhhei}}
 \newcommand{\kaishu}{\CJKfamily{zhkai}}
 \setmonofont{Times New Roman}
+\fi
 \setlength{\parindent}{2em}
 \setlength{\parskip}{0pt}
 \linespread{1.2}
@@ -59,8 +68,12 @@
 \setlength{\emergencystretch}{2em}
 \newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\reporttitle}{大周防务建设规划系统}
-\InputIfFileExists{personal.local.tex}{}{\input{personal.example.tex}}
-\newcommand{\coverrow}[2]{#1 & \underline{\makebox[10.6cm][c]{#2}}\\[1.05em]}
+\ifdefined\ReleaseReport
+  \input{personal.example.tex}
+\else
+  \InputIfFileExists{personal.local.tex}{}{\input{personal.example.tex}}
+\fi
+\newcommand{\coverrow}[2]{\makebox[5.5em][s]{#1} & \underline{\makebox[10.6cm][c]{#2}}\\[1.05em]}
 \newcommand{\reportfigure}[3]{%
   \begin{figure}[!htbp]
     \centering
@@ -107,13 +120,13 @@
   \vspace{2.9cm}
   {\kaishu\zihao{-0} 课程设计报告\par}
   \vspace{2.8cm}
-  {\songti\bfseries\zihao{4}\begin{tabular}{@{}r@{\quad}l@{}}
-    \coverrow{课\quad 程}{数据结构与算法课程设计}
-    \coverrow{课题名称}{\reporttitle}
-    \coverrow{班\quad 级}{\studentclass}
-    \coverrow{学\quad 号}{\studentno}
-    \coverrow{学生姓名}{\studentname}
-    \coverrow{指导教师}{\teacher}
+  {\songti\bfseries\zihao{4}\begin{tabular}{@{}l@{\hspace{0.7em}}l@{}}
+    \coverrow{课\hfill 程}{数据结构与算法课程设计}
+    \coverrow{课\hfill 题\hfill 名\hfill 称}{\reporttitle}
+    \coverrow{班\hfill 级}{\studentclass}
+    \coverrow{学\hfill 号}{\studentno}
+    \coverrow{学\hfill 生\hfill 姓\hfill 名}{\studentname}
+    \coverrow{指\hfill 导\hfill 教\hfill 师}{\teacher}
   \end{tabular}\par}
   \vfill
 \end{titlepage}

@@ -68,6 +68,12 @@ latexmk -xelatex -outdir=../build/report main.tex
 
 报告源码、公开封面模板和已检查的图件纳入版本控制。需要个人版时，将 `personal.example.tex` 复制为 `personal.local.tex` 后填写真实信息；没有本地文件时自动使用占位模板。个人配置与 PDF 均不提交。新增公开的报告源文件或图件时，核对内容后加入 [报告跟踪清单](../report/.gitignore)。
 
+公开版入口 `report/release.tex` 固定读取占位模板，使用 Fandol 和 TeX Gyre Termes 字体。在 `report` 目录运行以下命令可预览发布附件：
+
+```sh
+latexmk -xelatex -interaction=nonstopmode -halt-on-error -outdir=../build/public-report release.tex
+```
+
 ## 常见构建错误
 
 | 现象 | 处理方法 |
@@ -80,7 +86,7 @@ latexmk -xelatex -outdir=../build/report main.tex
 
 ## 分发
 
-GitHub Actions 的 [Release 工作流](../.github/workflows/release.yml) 负责 macOS ARM64、Windows x64 和 Linux x64 的编译、测试和 Qt 运行库打包。手动运行工作流只生成构建产物，不发布。
+GitHub Actions 的 [Release 工作流](../.github/workflows/release.yml) 并行构建公开版课程设计报告和 macOS ARM64、Windows x64、Linux x64 三个平台的软件包。手动运行只生成构建产物，可从 `release-report` 下载 `Dazhou-snapshot-report.pdf`。
 
 发布前更新 [VERSION](../VERSION) 为正式版本号 `X.Y.Z`，并将[更新记录](../CHANGELOG.md)中本次 `Unreleased` 内容归档到最新的 `## X.Y.Z` 章节，顶部保留空的 `Unreleased`。提交并推送后，在 `main` 的发布提交上创建并推送对应标签：
 
@@ -89,4 +95,6 @@ git tag -a vX.Y.Z -m "vX.Y.Z"
 git push origin vX.Y.Z
 ```
 
-工作流在构建前检查 VERSION 格式、更新记录首节与最新版本、版本章节是否重复及发布说明是否非空。正式发布还要求标签与 VERSION 一致、标记的提交位于 main 历史上，并且 Unreleased 已清空。手动构建允许 Unreleased 有待发布内容，仅生成快照产物。全部平台构建、测试与部署检查通过后自动发布各平台压缩包及 `SHA256SUMS.txt`，包内附项目和 Qt 运行库的许可证。macOS 包使用 ad hoc 签名，未经 Apple 公证；Windows 包未进行代码签名。
+工作流在构建前检查 VERSION 格式、更新记录首节与最新版本、版本章节是否重复及发布说明是否非空。正式发布还要求标签与 VERSION 一致、标记的提交位于 main 历史上，并且 Unreleased 已清空。手动构建允许 Unreleased 有待发布内容。
+
+报告编译成功且全部平台构建、测试与部署检查通过后，工作流发布三个软件包、独立附件 `Dazhou-vX.Y.Z-report.pdf` 和覆盖这四个文件的 `SHA256SUMS.txt`。包内附项目和 Qt 运行库的许可证。macOS 包使用 ad hoc 签名，未经 Apple 公证。Windows 包未进行代码签名。

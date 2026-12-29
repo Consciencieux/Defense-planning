@@ -206,9 +206,36 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  report:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    env:
+      REPORT_NAME: Dazhou-${{ needs.prepare.outputs.version }}-report.pdf
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install XeLaTeX and Chinese typesetting packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            latexmk texlive-xetex texlive-lang-chinese texlive-bibtex-extra \
+            texlive-latex-extra texlive-fonts-recommended tex-gyre fonts-texgyre
+      - name: Build public report
+        working-directory: report
+        run: |
+          latexmk -xelatex -interaction=nonstopmode -halt-on-error -outdir=../build/public-report release.tex
+          cp ../build/public-report/release.pdf "../$REPORT_NAME"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-report
+          path: ${{ env.REPORT_NAME }}
+          if-no-files-found: error
+          compression-level: 0
+
   publish:
     if: github.event_name == 'push'
-    needs: [prepare, build]
+    needs: [prepare, build, report]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -225,7 +252,7 @@ jobs:
         run: |
           cd release
           tag="$GITHUB_REF_NAME"
-          packages=("Dazhou-$tag-macos-arm64.zip" "Dazhou-$tag-linux-x64.tar.gz" "Dazhou-$tag-windows-x64.zip")
+          packages=("Dazhou-$tag-macos-arm64.zip" "Dazhou-$tag-linux-x64.tar.gz" "Dazhou-$tag-windows-x64.zip" "Dazhou-$tag-report.pdf")
           sha256sum "${packages[@]}" > SHA256SUMS.txt
           gh release create "$tag" "${packages[@]}" SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --verify-tag --title "$tag" --notes-file release-notes.md
