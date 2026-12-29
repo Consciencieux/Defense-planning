@@ -61,7 +61,9 @@
 │           ├── PlanningPanel.cpp     # 任务控件、指标及回放面板
 │           └── Editing.cpp           # 地域道路编辑与移动撤销重做
 ├── resources/
-│   ├── icons/                        # SVG 图标和应用标志
+│   ├── cn.course.dazhou.desktop      # Linux 桌面入口
+│   ├── Dazhou.icon/                  # macOS 原生图标，沿用蓝色底和折叠地图图案
+│   ├── icons/                        # SVG 图标及由 map.svg 导出的 Windows 应用图标
 │   ├── terrain/                      # 浅色和深色 PNG 地图背景
 │   └── theme.qss                     # 界面样式表
 ├── data/

@@ -4,7 +4,7 @@
 
 ## macOS
 
-安装支持 C++20 的 Xcode 命令行工具后，使用 Homebrew 安装依赖并编译程序。
+安装完整的 Xcode 26 或更高版本，确保 `xcrun --find actool` 能找到资源编译器。CMake 使用它将 `resources/Dazhou.icon` 编译为应用包内的图标资源。使用 Homebrew 安装 Qt 和 CMake 后即可构建。
 
 ```sh
 brew install cmake qtbase qtsvg

@@ -1,12 +1,19 @@
 #include "ui/Login.h"
 #include "ui/Theme.h"
 #include "ui/Window.h"
+#include <QIcon>
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setApplicationName("Dazhou");
     app.setApplicationDisplayName("大周防务建设规划系统");
     app.setOrganizationName("cn.course");
+#ifndef Q_OS_MACOS
+    app.setWindowIcon(QIcon(":/resources/icons/map.svg"));
+#endif
+#ifdef Q_OS_LINUX
+    app.setDesktopFileName("cn.course.dazhou");
+#endif
     app.setStyle("Fusion");
     QFont font = app.font();
     font.setWeight(QFont::Normal);
