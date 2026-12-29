@@ -57,6 +57,17 @@ cmake --install build --prefix "$PWD/build/release"
 
 若提示找不到 Qt 头文件，先确认 CMake 配置成功，再执行 C/C++: Reset IntelliSense Database 或 Developer: Reload Window。
 
+## 课程设计报告
+
+在 macOS 安装 TeX Live（或 MacTeX），并确保系统有宋体 SC、黑体 SC、楷体 SC、华文仿宋和 Times New Roman。报告由 XeLaTeX 编译，输出放在构建目录：
+
+```sh
+cd report
+latexmk -xelatex -outdir=../build/report main.tex
+```
+
+报告源码、公开封面模板和已检查的图件纳入版本控制。需要个人版时，将 `personal.example.tex` 复制为 `personal.local.tex` 后填写真实信息；没有本地文件时自动使用占位模板。个人配置与 PDF 均不提交。新增公开的报告源文件或图件时，核对内容后加入 [报告跟踪清单](../report/.gitignore)。
+
 ## 常见构建错误
 
 | 现象 | 处理方法 |

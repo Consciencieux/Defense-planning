@@ -1,0 +1,23 @@
+# 默认排除报告中的本地信息、生成物与未确认文件。
+/*
+!/.gitignore
+!/main.tex
+!/classes.tex
+!/references.bib
+!/personal.example.tex
+!/figures/
+/figures/*
+!/figures/cover-emblem.png
+!/figures/cover-name.jpg
+!/figures/distance.png
+!/figures/login.png
+!/figures/logs.png
+!/figures/network.png
+!/figures/risk.png
+!/figures/site.png
+!/figures/supply.png
+!/figures/users.png
+!/figures/module-structure.tex
+!/figures/workflow.tex
+!/figures/adjacency-example.tex
+!/figures/ai-collaboration.tex

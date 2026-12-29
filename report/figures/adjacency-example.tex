@@ -1,0 +1,37 @@
+\begin{tikzpicture}[
+  font=\small,
+  vertex/.style={circle, draw, line width=.6pt, minimum size=6.8mm, inner sep=0pt},
+  record/.style={draw, line width=.6pt, minimum height=.65cm, align=center, inner sep=3pt},
+  pointer/.style={-{Stealth[length=2mm,width=1.4mm]}, line width=.6pt},
+  edge/.style={line width=.7pt}
+]
+  \node[vertex] (a) at (-2.2,1.9) {A};
+  \node[vertex] (b) at (0,1.9) {B};
+  \node[vertex] (c) at (2.2,1.9) {C};
+  \draw[edge] (a) -- node[above] {$w_0$} (b);
+  \draw[edge] (b) -- node[above] {$w_1$} (c);
+
+  \node[record,minimum width=2.75cm,fill=black!5] (v0) at (-4.65,.68)
+    {\texttt{vertices[0]}：A};
+  \node[record,minimum width=2.75cm,fill=black!5] (v1) at (-4.65,-.24)
+    {\texttt{vertices[1]}：B};
+  \node[record,minimum width=2.75cm,fill=black!5] (v2) at (-4.65,-1.16)
+    {\texttt{vertices[2]}：C};
+
+  \node[record,minimum width=2.6cm] (a0) at (-1.15,.68) {$\mathrm{adjvex}=1,\ w_0$};
+  \node[record,minimum width=2.6cm] (b0) at (-1.15,-.24) {$\mathrm{adjvex}=0,\ w_0$};
+  \node[record,minimum width=2.6cm] (b1) at (2.12,-.24) {$\mathrm{adjvex}=2,\ w_1$};
+  \node[record,minimum width=2.6cm] (c0) at (-1.15,-1.16) {$\mathrm{adjvex}=1,\ w_1$};
+
+  \node (n0) at (2.12,.68) {\texttt{nullptr}};
+  \node (n1) at (5.11,-.24) {\texttt{nullptr}};
+  \node (n2) at (2.12,-1.16) {\texttt{nullptr}};
+
+  \draw[pointer] (v0.east) -- node[above,font=\footnotesize] {\texttt{first}} (a0.west);
+  \draw[pointer] (v1.east) -- node[above,font=\footnotesize] {\texttt{first}} (b0.west);
+  \draw[pointer] (v2.east) -- node[above,font=\footnotesize] {\texttt{first}} (c0.west);
+  \draw[pointer] (a0.east) -- node[above,font=\footnotesize] {\texttt{next}} (n0.west);
+  \draw[pointer] (b0.east) -- node[above,font=\footnotesize] {\texttt{next}} (b1.west);
+  \draw[pointer] (b1.east) -- node[above,font=\footnotesize] {\texttt{next}} (n1.west);
+  \draw[pointer] (c0.east) -- node[above,font=\footnotesize] {\texttt{next}} (n2.west);
+\end{tikzpicture}

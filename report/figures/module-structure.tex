@@ -1,0 +1,20 @@
+\begin{tikzpicture}[
+  font=\small,
+  module/.style={draw, line width=.6pt, minimum height=.88cm, align=center, inner sep=4pt},
+  dependency/.style={-{Stealth[length=2mm,width=1.5mm]}, line width=.6pt}
+]
+  \node[module, minimum width=11.8cm, fill=black!5] (ui) at (0,3.15)
+    {图形界面层（\texttt{ui}）\\登录窗口、管理界面、规划面板、地图显示};
+  \node[module, minimum width=5.6cm] (system) at (-3,1.48)
+    {课设业务层（\texttt{system}）\\身份与记录管理、文件读写};
+  \draw[line width=.6pt] (-5.9,-1.18) rectangle (5.9,.22);
+  \node[fill=white,inner sep=2pt] at (0,.22) {教材基础层};
+  \node[module, minimum width=4.85cm, fill=black!5] (structures) at (-3,-.54)
+    {数据结构（\texttt{structures}）\\顺序表、链式邻接表、最小堆};
+  \node[module, minimum width=4.85cm, fill=black!5] (algorithms) at (3,-.54)
+    {算法（\texttt{algorithms}）\\Dijkstra、MaxSupply、Kruskal、Floyd};
+  \draw[dependency] ([xshift=-3cm]ui.south) -- node[left,font=\footnotesize] {业务调用} (system.north);
+  \draw[dependency] ([xshift=3cm]ui.south) -- node[right,font=\footnotesize,pos=.45] {算法调用} (algorithms.north);
+  \draw[dependency] (system.south) -- (structures.north);
+  \draw[dependency] (algorithms.west) -- (structures.east);
+\end{tikzpicture}
