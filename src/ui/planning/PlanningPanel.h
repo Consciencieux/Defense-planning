@@ -1,9 +1,11 @@
 #pragma once
-#include "algorithms/Plan.h"
+#include "system/Records.h"
 #include <QtWidgets>
 #include <initializer_list>
 
-enum class PlanningTask { Routes, Roads, Sites };
+enum class PlanningTask { Routes,
+                          Roads,
+                          Sites };
 
 // 任务面板维护控件和显示状态，通过信号向 PlanningPage 提交用户操作。
 class PlanningPanel : public QFrame {
@@ -30,24 +32,21 @@ public:
     void openRoutes() { tasks->button(int(PlanningTask::Routes))->click(); }
     int startIndex() const { return from->currentIndex(); }
     int endIndex() const { return to->currentIndex(); }
-    QString startText() const { return from->currentText(); }
-    QString endText() const { return to->currentText(); }
-    QString routeLabel(Mode mode) const { return option[mode]->text(); }
-    void setEndpoint(bool start, int index);
-    void refreshRegions(const QStringList &names, int removed);
+    void setEndpoint(bool start, int index);                    // 设置起点或终点下拉框的选中项。
+    void refreshRegions(const QStringList &names, int removed); // 重建地域选项，按删除下标修正原有选择。
     void setCompact(bool compact);
-    void showView(Mode, bool empty, bool busy, bool canPlayback, bool playing);
+    void showView(Mode, bool empty, bool busy, bool canPlayback, bool playing); // 按任务及计算状态控制面板各区域的显示。
     void clearResult();
-    void showMetrics(std::initializer_list<std::pair<QString, QString>>);
+    void showMetrics(std::initializer_list<std::pair<QString, QString>>); // 显示当前任务的名称与数值指标。
     void showNotice(const QString &);
     void showError(const QString &);
     bool playbackOpen() const { return toggle->isChecked(); }
     void setPlaybackOpen(bool open) { toggle->setChecked(open); }
-    void resetPlayback();
-    void setPlaying(bool playing);
+    void resetPlayback();          // 关闭回放面板且不触发回放切换信号。
+    void setPlaying(bool playing); // 更新自动回放按钮显示。
     int frameIndex() const { return scrubber->value(); }
     bool lastFrame() const { return scrubber->value() >= scrubber->maximum(); }
-    void showFrame(int index, int count, const QString &text);
+    void showFrame(int index, int count, const QString &text); // 同步进度条、当前帧及说明，避免触发回放信号。
 
 signals:
     void taskChanged(PlanningTask);

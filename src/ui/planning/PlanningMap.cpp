@@ -2,7 +2,7 @@
 #include "ui/Workspace.h"
 #include <iterator>
 
-PlanningMap::PlanningMap(Store &store, QWidget *parent) : QWidget(parent), db(store) {
+PlanningMap::PlanningMap(Records &store, QWidget *parent) : QWidget(parent), db(store) {
     atlas = new Atlas(store, this);
     atlas->setOverlayMargins({359, 46, 26, 40});
     auto bar = [&](QWidget *&widget, bool vertical = false) {
@@ -56,7 +56,17 @@ void PlanningMap::setLayer(int layer) {
 
 void PlanningMap::follow(Mode mode) {
     manualLayer = false;
-    setLayer(mode <= Supply ? int(mode) + 1 : 1);
+    switch (mode) {
+    case Risk:
+        setLayer(2);
+        break;
+    case Supply:
+        setLayer(3);
+        break;
+    default:
+        setLayer(1);
+        break;
+    }
 }
 
 void PlanningMap::followIfAutomatic(Mode mode) {
@@ -73,7 +83,9 @@ void PlanningMap::buildSearch(QBoxLayout *layers) {
     searchModel = new QStandardItemModel(mapSearch);
     auto *completer = new QCompleter(searchModel, mapSearch);
     completer->setCaseSensitivity(Qt::CaseInsensitive);
-    completer->setFilterMode(Qt::MatchContains);
+    // 文本变化（含清空）时先顺序筛选，补全控件只负责显示和选择匹配项。
+    connect(mapSearch, &QLineEdit::textChanged, this, &PlanningMap::refreshSearch);
+    completer->setCompletionMode(QCompleter::UnfilteredPopupCompletion);
     completer->setCompletionRole(Qt::UserRole + 2);
     completer->setMaxVisibleItems(6);
     completer->popup()->setObjectName("mapSearchResults");
@@ -126,6 +138,7 @@ void PlanningMap::resizeEvent(QResizeEvent *) {
 // 搜索模型分别保存显示名称、实际数组下标、对象类型及检索关键词。
 void PlanningMap::refreshSearch() {
     searchModel->clear();
+    const QString key = mapSearch->text();
     auto add = [this](const QString &name, int index, bool road, const QString &keywords) {
         auto *item = new QStandardItem(name);
         item->setData(index, Qt::UserRole);
@@ -133,14 +146,18 @@ void PlanningMap::refreshSearch() {
         item->setData(keywords, Qt::UserRole + 2);
         searchModel->appendRow(item);
     };
-    for (int i = 0; i < db.positions.size(); ++i) {
+    const auto regions = db.searchRegions(key);
+    for (int j = 0; j < regions.size(); ++j) {
+        int i = regions[j];
         const QString name = db.name(i);
         add(name, i, false, name);
     }
-    for (int i = 0; i < int(db.graph.roads.size()); ++i) {
-        const auto &edge = db.graph.roads[i];
-        const QString a = db.name(edge.a), b = db.name(edge.b);
-        add(db.roadName(edge), i, true, a + "至" + b + " " + b + "至" + a + " " + a + " " + b + " " + b + " " + a);
+    const auto &roads = atlas->roads();
+    const auto matches = db.searchRoads(roads, key);
+    for (int j = 0; j < matches.size(); ++j) {
+        int i = matches[j];
+        const auto &edge = roads[i];
+        add(db.roadName(edge), i, true, db.roadSearchText(edge));
     }
 }
 

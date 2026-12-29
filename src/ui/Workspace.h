@@ -28,7 +28,7 @@ inline void glyph(QPushButton *button, QString icon) {
     update();
 }
 
-inline QPushButton *themeButton() {
+inline QPushButton *themeButton() { // 创建随主题变化刷新图标的切换按钮。
     auto *theme = button("", "iconButton");
     theme->setFixedSize(28, 28);
     auto update = [theme] {

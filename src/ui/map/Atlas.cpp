@@ -8,7 +8,7 @@ namespace {
 constexpr qreal maximumScale = 4.0;
 } // namespace
 
-Atlas::Atlas(Store &store, QWidget *parent) : QGraphicsView(parent), db(store) {
+Atlas::Atlas(Records &store, QWidget *parent) : QGraphicsView(parent), db(store) {
     setScene(new QGraphicsScene(this));
     setSceneRect(terrainBounds);
     connect(&UiTheme::instance(), &UiTheme::changed, viewport(), qOverload<>(&QWidget::update));
@@ -32,7 +32,7 @@ Atlas::Atlas(Store &store, QWidget *parent) : QGraphicsView(parent), db(store) {
 }
 
 void Atlas::locate(int node) {
-    if (node < 0 || node >= positions().size()) return;
+    if (node < 0 || node >= db.graph().vertexCount()) return;
     locatedRoad = -1;
     travel.stop();
     auto center = viewport()->rect().marginsRemoved(overlayMargins).center();
@@ -44,7 +44,7 @@ void Atlas::locate(int node) {
         emit viewChanged();
     }
     travel.setStartValue(start);
-    travel.setEndValue(positions()[node]);
+    travel.setEndValue(db.position(node));
     travel.start();
 }
 
@@ -93,8 +93,16 @@ bool Atlas::atMinimumZoom() const { return minimumScale > 0 && transform().m11()
 
 bool Atlas::atMaximumZoom() const { return minimumScale > 0 && transform().m11() >= maximumScale - 1e-6; }
 
+int Atlas::roadIndex(int u, int v) const {
+    for (int i = 0; i < displayRoads.size(); ++i) {
+        const auto &r = displayRoads[i];
+        if ((r.a == u && r.b == v) || (r.a == v && r.b == u)) return i;
+    }
+    return -1;
+}
+
 void Atlas::locateRoad(int index) {
-    if (index < 0 || index >= int(db.graph.roads.size())) return;
+    if (index < 0 || index >= displayRoads.size()) return;
     locatedRoad = index;
     frameArea(roadPath(index).boundingRect().adjusted(-80, -80, 80, 80));
     setDragMode(atMinimumZoom() ? NoDrag : ScrollHandDrag);
@@ -112,7 +120,7 @@ void Atlas::frameArea(const QRectF &bounds) {
     centerOn(bounds.center() - QPointF(area.center() - viewport()->rect().center()) / scale);
 }
 
-void Atlas::showPlan(const Array<int> &edges, int focus, Array<int> sites) {
+void Atlas::showPlan(const QList<int> &edges, int focus, QList<int> sites) {
     active = edges;
     winners = std::move(sites);
     if (winners.size() > 1) active.clear();
@@ -127,16 +135,16 @@ void Atlas::wheelEvent(QWheelEvent *event) {
 
 // 命中范围包含顶点标记附近及实际绘制的标签区域。
 int Atlas::hit(QPointF point) const {
-    for (int i = positions().size() - 1; i >= 0; --i)
-        if (QLineF(point, positions()[i]).length() * transform().m11() < 15 || (i < labels.size() && labels[i].contains(point)))
+    for (int i = db.graph().vertexCount() - 1; i >= 0; --i)
+        if (QLineF(point, db.position(i)).length() * transform().m11() < 15 || (i < labels.size() && labels[i].contains(point)))
             return i;
     return -1;
 }
 
 // 由两端坐标构造显示曲线，绘制、定位与点击检测都复用此几何路径。
 QPainterPath Atlas::roadPath(int index) const {
-    const auto &road = db.graph.roads[index];
-    auto a = positions()[road.a], b = positions()[road.b], d = b - a;
+    const auto &road = displayRoads[index];
+    auto a = db.position(road.a), b = db.position(road.b), d = b - a;
     const auto normal = QPointF(-d.y(), d.x()) / std::max(1., QLineF(a, b).length());
     const double bend = std::min(25., QLineF(a, b).length() * .12);
     const double k = std::sin(road.a * 5.9 + road.b * 2.78), l = std::cos(road.a * 1.2 - road.b * 4.66);
@@ -157,7 +165,7 @@ void Atlas::mousePressEvent(QMouseEvent *event) {
 int Atlas::roadAt(QPointF point) const {
     int best = -1;
     double distance = 9 / transform().m11();
-    for (int i = 0; i < int(db.graph.roads.size()); ++i) {
+    for (int i = 0; i < displayRoads.size(); ++i) {
         const auto path = roadPath(i);
         if (!path.controlPointRect().adjusted(-distance, -distance, distance, distance).contains(point)) continue;
         QPointF previous = path.pointAtPercent(0);
@@ -196,10 +204,10 @@ void Atlas::mouseMoveEvent(QMouseEvent *event) {
     QString tip;
     if (node >= 0) {
         tip = db.name(node) + QString("\n补给 %1 份\n相连道路 %2 条")
-                                  .arg(db.graph.regions[node].supply)
-                                  .arg(db.graph.adj[node].size());
+                                  .arg(db.graph().region(node).supply)
+                                  .arg(db.graph().degree(node));
     } else if (int index = roadAt(point); index >= 0) {
-        auto road = db.graph.roads[index];
+        auto road = displayRoads[index];
         tip = QString("%1\n里程 %2 里\n危险值 %3")
                   .arg(db.roadName(road))
                   .arg(road.length)
@@ -209,10 +217,10 @@ void Atlas::mouseMoveEvent(QMouseEvent *event) {
     QGraphicsView::mouseMoveEvent(event);
     if (placing || source >= 0) viewport()->update();
     if (!event->buttons()) {
-        viewport()->setCursor(placing || source >= 0  ? Qt::CrossCursor
-                              : node >= 0             ? Qt::PointingHandCursor
-                              : atMinimumZoom()       ? Qt::ArrowCursor
-                                                      : Qt::OpenHandCursor);
+        viewport()->setCursor(placing || source >= 0 ? Qt::CrossCursor
+                              : node >= 0            ? Qt::PointingHandCursor
+                              : atMinimumZoom()      ? Qt::ArrowCursor
+                                                     : Qt::OpenHandCursor);
     }
     if (hover != node) {
         hover = node;
@@ -242,14 +250,14 @@ void Atlas::mouseReleaseEvent(QMouseEvent *event) {
         emit select(node);
 }
 
-void Atlas::setSelection(int start, int end, const Array<int> &regions) {
+void Atlas::setSelection(int start, int end, const QList<int> &regions) {
     startNode = start;
     endNode = end;
     chosen = regions;
     viewport()->update();
 }
 
-void Atlas::setDisconnected(const Array<int> &regions) {
+void Atlas::setDisconnected(const QList<int> &regions) {
     disconnected = regions;
     viewport()->update();
 }

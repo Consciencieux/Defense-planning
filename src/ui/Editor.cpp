@@ -91,7 +91,7 @@ QSpinBox *Editor::number(const QString &label, int value, int low, int high) {
     return input;
 }
 
-QComboBox *Editor::combo(const QString &label, const Array<QString> &list, int index) {
+QComboBox *Editor::combo(const QString &label, const QStringList &list, int index) {
     auto *input = new QComboBox;
     for (const auto &text : list) input->addItem(text);
     input->setCurrentIndex(index);

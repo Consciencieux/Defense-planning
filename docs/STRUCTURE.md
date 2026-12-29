@@ -19,37 +19,41 @@
 ├── README.md                         # 项目入口、安装与初始账号
 ├── src/
 │   ├── main.cpp                      # 应用初始化、登录与工作区切换
-│   ├── core/
-│   │   ├── Array.h                   # 自实现动态数组
-│   │   ├── Graph.h                   # 顶点、边及邻接表定义
-│   │   ├── Graph.cpp                 # 图数据增删改与邻接表重建
-│   │   └── MinHeap.h                 # 自实现二叉最小堆
+│   ├── structures/
+│   │   ├── SeqList.h                 # 动态顺序表
+│   │   ├── Graph.h                   # 顶点、边结点和无向图
+│   │   ├── Graph.cpp                 # 邻接链表与顶点表的基本操作
+│   │   └── MinHeap.h                 # 道路最小堆
 │   ├── algorithms/
-│   │   ├── Plan.h                    # 计算类型、结果及算法接口
-│   │   └── Plan.cpp                  # 图算法实现
-│   ├── storage/
-│   │   ├── Store.h                   # 存档、账号、日志的数据定义与接口
-│   │   └── Store.cpp                 # JSON 读写、密码校验与失败回滚
-│   ├── map/
-│   │   ├── Atlas.h                   # 地图视图与交互状态定义
-│   │   ├── Atlas.cpp                 # 地图定位、缩放、几何与命中检测
-│   │   └── AtlasRender.cpp           # 底图、路线、标记与文字绘制
+│   │   ├── Algorithms.h              # 算法入口与各类规划结果
+│   │   ├── Dijkstra.cpp              # 最短里程、最低危险与前驱回溯
+│   │   ├── MaxSupply.cpp             # DFS 回溯与 BFS 剪枝
+│   │   ├── Kruskal.cpp               # 并查集与最小生成树
+│   │   └── Floyd.cpp                 # 全源最短路与军营选址
+│   ├── system/
+│   │   ├── Records.h                 # 系统业务接口与数据记录
+│   │   ├── Records.cpp               # 登录、账号、日志与图数据管理
+│   │   └── File.cpp                  # 初始数据和 JSON 存档读写
 │   └── ui/
+│       ├── map/
+│       │   ├── Atlas.h               # 地图视图与交互状态定义
+│       │   ├── Atlas.cpp             # 地图定位、缩放、几何与命中检测
+│       │   └── AtlasRender.cpp       # 底图、路线、标记与文字绘制
 │       ├── Controls.h                # 共用控件及搜索快捷键
 │       ├── Editor.h                  # 编辑表单与校验反馈接口
 │       ├── Editor.cpp                # 表单构建、错误提示与删除确认
 │       ├── Login.h                   # 登录窗口与数据环境引用
 │       ├── Login.cpp                 # 普通登录、演示入口及错误反馈
 │       ├── Manage.h                  # 管理页面及记录操作接口
-│       ├── Manage.cpp                # 研究员账号管理与日志筛选维护
+│       ├── Manage.cpp                # 账号与日志管理界面
 │       ├── Theme.h                   # 主题色板与切换接口
 │       ├── Theme.cpp                 # 色板、样式表与全局样式应用
 │       ├── Window.h                  # 角色工作区接口
 │       ├── Window.cpp                # 工作区构建及全局账号菜单
 │       ├── Workspace.h               # 主题图标与共有界面元素
 │       └── planning/
-│           ├── Planning.h            # 任务状态、结果缓存及协调接口
-│           ├── Planning.cpp          # 任务调度、计算、结果与回放
+│           ├── Planning.h            # 当前任务、规划结果和交互状态
+│           ├── Planning.cpp          # 任务调度、结果呈现与回放
 │           ├── PlanningMap.h         # 地图工具与搜索接口
 │           ├── PlanningMap.cpp       # 搜索、图层、缩放及浮动工具栏
 │           ├── PlanningPanel.h       # 任务输入及结果面板接口
@@ -62,7 +66,8 @@
 ├── data/
 │   └── atlas.json                    # 初始图数据
 ├── tests/
-│   └── planning.cpp                  # 数据结构与图算法回归测试
+│   ├── planning.cpp                  # 路径、建设和选址算法测试
+│   └── records.cpp                   # 课程算例、账号日志、图数据及存档测试
 └── docs/
     ├── ARCHITECTURE.md               # 模块关系、业务能力与算法设计
     ├── BUILD.md                      # 构建、测试与发布方法

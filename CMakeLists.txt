@@ -11,15 +11,18 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Network Svg)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     qt_standard_project_setup()
 endif()
-add_library(planner src/core/Graph.cpp src/algorithms/Plan.cpp)
+add_library(planner src/structures/Graph.cpp src/algorithms/Dijkstra.cpp
+    src/algorithms/MaxSupply.cpp src/algorithms/Kruskal.cpp src/algorithms/Floyd.cpp)
 target_include_directories(planner PUBLIC src)
-qt_add_executable(Dazhou MACOSX_BUNDLE WIN32 src/main.cpp src/storage/Store.cpp
-    src/map/Atlas.cpp src/map/AtlasRender.cpp src/ui/Theme.cpp src/ui/Window.cpp src/ui/Login.cpp src/ui/planning/Planning.cpp src/ui/planning/PlanningPanel.cpp src/ui/planning/PlanningMap.cpp src/ui/Manage.cpp
+add_library(records src/system/Records.cpp src/system/File.cpp)
+target_link_libraries(records PUBLIC planner Qt6::Network)
+qt_add_executable(Dazhou MACOSX_BUNDLE WIN32 src/main.cpp
+    src/ui/map/Atlas.cpp src/ui/map/AtlasRender.cpp src/ui/Theme.cpp src/ui/Window.cpp src/ui/Login.cpp src/ui/planning/Planning.cpp src/ui/planning/PlanningPanel.cpp src/ui/planning/PlanningMap.cpp src/ui/Manage.cpp
     src/ui/planning/Editing.cpp src/ui/Editor.cpp src/ui/Workspace.h)
 file(GLOB artwork CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
     resources/icons/*.svg resources/terrain/*.png)
 qt_add_resources(Dazhou files PREFIX "/" FILES data/atlas.json resources/theme.qss ${artwork})
-target_link_libraries(Dazhou PRIVATE planner Qt6::Widgets Qt6::Network Qt6::Svg)
+target_link_libraries(Dazhou PRIVATE records Qt6::Widgets Qt6::Svg)
 set_target_properties(Dazhou PROPERTIES MACOSX_BUNDLE_GUI_IDENTIFIER cn.course.dazhou)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     install(TARGETS Dazhou RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
@@ -31,4 +34,8 @@ if(BUILD_TESTING)
     add_executable(planning_test tests/planning.cpp)
     target_link_libraries(planning_test PRIVATE planner)
     add_test(NAME planning COMMAND planning_test)
+    add_executable(records_test tests/records.cpp)
+    qt_add_resources(records_test sample PREFIX "/" FILES data/atlas.json)
+    target_link_libraries(records_test PRIVATE records)
+    add_test(NAME records COMMAND records_test)
 endif()

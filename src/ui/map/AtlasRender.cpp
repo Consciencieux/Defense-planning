@@ -10,9 +10,10 @@ struct Atlas::RenderFrame {
     const bool dark, showSupply;
     const ThemePalette &c;
     const QColor ink, halo, primary, edge, road;
-    Array<QPainterPath> lines;
-    Array<bool> stops;
-    Array<QRectF> occupied;
+    QList<QPainterPath> lines;
+    QList<QList<int>> incident;
+    QList<bool> stops;
+    QList<QRectF> occupied;
 
     RenderFrame(Atlas &view, QPainter &painter)
         : atlas(view), p(painter), world(p.worldTransform()), inverseWorld(world.inverted()),
@@ -20,9 +21,9 @@ struct Atlas::RenderFrame {
           c(UiTheme::instance().palette()),
           ink(dark ? "#dce4ee" : "#475260"), halo(dark ? "#202731" : "#fffefa"),
           primary(c.startMarker), edge(dark ? "#414956" : "#d3cfc0"),
-          road(dark ? "#555f6e" : "#fffefd"), stops(view.positions().size()) {}
+          road(dark ? "#555f6e" : "#fffefd"), stops(view.db.graph().vertexCount()) {}
 
-    QPointF xy(int i) const { return world.map(atlas.positions()[i]); }
+    QPointF xy(int i) const { return world.map(atlas.db.position(i)); }
     void stroke(const QPainterPath &path, QColor color, qreal width) {
         p.strokePath(path, QPen(color, width, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     }
@@ -44,7 +45,12 @@ struct Atlas::RenderFrame {
     }
 
     void drawRoads() {
-        for (int i = 0; i < int(atlas.db.graph.roads.size()); ++i) {
+        // 同一帧的标注和曲线使用相同的道路下标。
+        incident.resize(atlas.db.graph().vertexCount());
+        for (int i = 0; i < atlas.displayRoads.size(); ++i) {
+            const Road &r = atlas.displayRoads[i];
+            incident[r.a].append(i);
+            incident[r.b].append(i);
             lines.push_back(world.map(atlas.roadPath(i)));
             stroke(lines.back(), edge, 5);
         }
@@ -59,7 +65,7 @@ struct Atlas::RenderFrame {
             stroke(lines[index], c.accent, onRoute ? routeBorderWidth + 2 : 4.5);
         }
         for (int index : atlas.active) {
-            const auto &r = atlas.db.graph.roads[index];
+            const auto &r = atlas.displayRoads[index];
             stops[r.a] = stops[r.b] = true;
             stroke(lines[index], dark ? "#164b91" : "#0057da", routeBorderWidth);
         }
@@ -85,8 +91,8 @@ struct Atlas::RenderFrame {
             double cost = 0;
             for (const auto &other : occupied)
                 if (other.intersects(r)) cost += 100;
-            for (const auto &arc : atlas.db.graph.adj[i]) {
-                const auto &line = lines[arc.edge];
+            for (int index : incident[i]) {
+                const auto &line = lines[index];
                 for (int j = 1; j < 20; ++j)
                     if (r.contains(line.pointAtPercent(j * .05))) cost += 1;
             }
@@ -102,17 +108,18 @@ struct Atlas::RenderFrame {
     void drawRegions() {
         // 标记和文字在屏幕坐标系中绘制，不随地图倍率改变字号。
         p.setRenderHint(QPainter::TextAntialiasing, true);
-        atlas.labels = Array<QRectF>(atlas.positions().size());
-        for (int i = 0; i < atlas.positions().size(); ++i)
+        atlas.labels = QList<QRectF>(atlas.db.graph().vertexCount());
+        for (int i = 0; i < atlas.db.graph().vertexCount(); ++i)
             occupied.push_back(QRectF(xy(i) - QPointF(10, 10), QSizeF(20, 20)));
-        for (int i = 0; i < atlas.positions().size(); ++i) {
+        for (int i = 0; i < atlas.db.graph().vertexCount(); ++i) {
             const auto at = xy(i);
             const bool winner = atlas.winners.contains(i);
             const bool pin = (winner || atlas.endNode == i) && i != atlas.source && i != atlas.markedNode;
             const bool selected = stops[i] || atlas.chosen.contains(i) || i == atlas.startNode || pin;
             const bool emphasis = atlas.disconnected.contains(i) || i == atlas.source || i == atlas.markedNode ||
                                   i == atlas.focusNode || i == atlas.hover || i == atlas.preview;
-            QColor color = winner ? QColor("#d76b08") : pin ? c.endMarker : primary;
+            QColor color = winner ? QColor("#d76b08") : pin ? c.endMarker
+                                                            : primary;
             if (i == atlas.source || i == atlas.markedNode) color = QColor("#a348d0");
             if (atlas.disconnected.contains(i)) color = c.endMarker;
             if (!selected && !emphasis) color = ink;
@@ -141,9 +148,9 @@ struct Atlas::RenderFrame {
                     disk(head, 5, Qt::white);
             } else {
                 const int radius = i == atlas.startNode || emphasis ? 10
-                                 : atlas.chosen.contains(i)         ? 8
-                                 : selected                        ? 5
-                                                                   : 4;
+                                   : atlas.chosen.contains(i)       ? 8
+                                   : selected                       ? 5
+                                                                    : 4;
                 disk(at, radius + 1.6, Qt::white);
                 disk(at, radius, color);
                 if (i != atlas.startNode && !emphasis && !atlas.chosen.contains(i)) disk(at, radius - 2, Qt::white);
@@ -163,7 +170,7 @@ struct Atlas::RenderFrame {
                  selected || emphasis ? c.textPrimary : ink);
             if (showSupply) {
                 font.setPixelSize(12);
-                text(best.center() + QPointF(0, 10), QString::number(atlas.db.graph.regions[i].supply) + " 份", font, ink);
+                text(best.center() + QPointF(0, 10), QString::number(atlas.db.graph().region(i).supply) + " 份", font, ink);
             }
         }
     }
@@ -176,7 +183,7 @@ struct Atlas::RenderFrame {
         if (atlas.layer || scale > atlas.minimumScale * 1.42) {
             font.setPixelSize(12);
             for (int i = 0; i < lines.size() && !showSupply; ++i) {
-                auto &r = atlas.db.graph.roads[i];
+                auto r = atlas.displayRoads[i];
                 QString number = QString::number(atlas.layer == 2 ? r.risk : r.length);
                 auto center = lines[i].pointAtPercent(.5);
                 QRectF box(0, 0, QFontMetricsF(font).horizontalAdvance(number) + 10, 18);
