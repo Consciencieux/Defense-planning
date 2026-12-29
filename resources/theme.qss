@@ -207,6 +207,21 @@ QLabel#appTitle { font-size: 17px; font-weight: 600; }
 QLabel#optionValue { font-size: 15px; font-weight: 600; }
 QLabel#sectionTitle { font-size: 15px; font-weight: 600; padding: 3px 4px 0 4px; }
 QPushButton#iconButton { padding: 0; border-radius: 7px; }
+QPushButton#accountMenu {
+    background: transparent;
+    color: {{textPrimary}};
+    border: none;
+    border-radius: 8px;
+    text-align: left;
+    padding: 5px 10px;
+}
+QPushButton#accountMenu:hover, QPushButton#accountMenu:pressed, QPushButton#accountMenu:focus {
+    background: {{bgHover}};
+    border: none;
+}
+QMenu#accountOptions { border-radius: 10px; padding: 5px; }
+QMenu#accountOptions::item { padding: 8px 24px 8px 10px; }
+
 QPushButton#task, QPushButton#section, QPushButton#route {
     border: 1px solid transparent;
     background: transparent;

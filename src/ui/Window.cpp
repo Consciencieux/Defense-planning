@@ -32,6 +32,32 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
         box->addWidget(b, db.admin ? 0 : 1);
         return b;
     };
+    const int accountWidth = db.admin ? rail->width() - 86 : 180;
+    auto *account = Ui::button("", "accountMenu");
+    const QString &displayAccount = db.account;
+    account->setText(account->fontMetrics().elidedText(displayAccount, Qt::ElideMiddle, accountWidth).replace("&", "&&"));
+    account->setAccessibleName("账号菜单：" + displayAccount);
+    account->setToolTip(displayAccount);
+    account->setFixedHeight(36);
+    account->setIconSize(QSize(20, 20));
+    Ui::glyph(account, "user");
+
+    auto *menu = new QMenu(account);
+    menu->setObjectName("accountOptions");
+    auto *appearance = menu->addAction(QString(), [] { UiTheme::instance().toggle(); });
+    menu->addSeparator();
+    auto *logout = menu->addAction("退出登录", this, &QDialog::accept);
+    connect(menu, &QMenu::aboutToShow, account, [account] { account->setDown(true); });
+    connect(menu, &QMenu::aboutToHide, account, [account] { account->setDown(false); });
+    connect(account, &QPushButton::clicked, menu, [account, menu, appearance, logout] {
+        auto &theme = UiTheme::instance();
+        const auto color = theme.palette().textMuted;
+        appearance->setText(theme.dark() ? "切换浅色模式" : "切换深色模式");
+        appearance->setIcon(Ui::lineIcon(theme.dark() ? "sun" : "moon", color));
+        logout->setIcon(Ui::lineIcon("logout", color));
+        menu->setMinimumWidth(qMax(156, account->width()));
+        menu->popup(account->mapToGlobal(QPoint(0, -menu->sizeHint().height() - 8)));
+    });
     if (db.admin) {
         side->addSpacing(8);
         auto *stack = new QStackedWidget;
@@ -43,6 +69,8 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
         stack->addWidget(logs);
         connect(users, &ManagementPage::changed, logs, &ManagementPage::refresh);
         side->addStretch();
+        side->addWidget(Ui::hairline());
+        side->addWidget(account);
         layout->addWidget(stack, 0, 1);
         layout->addWidget(rail, 0, 0);
         connect(navigation, &QButtonGroup::idClicked, stack, &QStackedWidget::setCurrentIndex);
@@ -58,30 +86,24 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
         side->addWidget(Ui::hairline());
         auto *planning = new PlanningPage(db, navigation, side, this);
         layout->addWidget(planning, 0, 0);
-        auto *inset = new QHBoxLayout;
-        inset->setContentsMargins(16, 16, 16, 16);
-        inset->addWidget(rail, 0, Qt::AlignTop);
+        auto *accountBar = new QFrame;
+        accountBar->setObjectName("mapBar");
+        auto *foot = new QHBoxLayout(accountBar);
+        foot->setContentsMargins(4, 4, 4, 4);
+        foot->addWidget(account);
+        accountBar->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+
+        auto *inset = new QVBoxLayout;
+        inset->setContentsMargins(16, 16, 16, 18);
+        inset->setSpacing(12);
         rail->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Maximum);
+        inset->addWidget(rail, 0, Qt::AlignLeft | Qt::AlignTop);
         inset->addStretch();
+        inset->addWidget(accountBar, 0, Qt::AlignLeft | Qt::AlignBottom);
         layout->addLayout(inset, 0, 0);
         rail->raise();
+        accountBar->raise();
     }
-    side->addWidget(Ui::hairline());
-    auto *foot = new QHBoxLayout;
-    auto *account = Ui::label("", "muted");
-    account->setTextFormat(Qt::PlainText);
-    account->setText(account->fontMetrics().elidedText(db.account, Qt::ElideMiddle, rail->width() - 86));
-    account->setToolTip(db.account);
-    auto *logout = Ui::button("", "iconButton");
-    logout->setAccessibleName("退出登录");
-    logout->setToolTip("退出登录");
-    logout->setFixedSize(28, 28);
-    Ui::glyph(logout, "logout");
-    connect(logout, &QPushButton::clicked, this, &QDialog::accept);
-    foot->addWidget(account, 1);
-    foot->addWidget(logout);
-    foot->setContentsMargins(6, 0, 2, 0);
-    side->addLayout(foot);
 }
 
 void Window::keyPressEvent(QKeyEvent *event) {
