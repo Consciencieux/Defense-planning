@@ -30,4 +30,4 @@ inline void focusSearch(QWidget *scope, QLineEdit *field) {
         field->selectAll();
     });
 }
-}
+} // namespace Ui

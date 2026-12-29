@@ -11,10 +11,11 @@ find_package(Qt6 REQUIRED COMPONENTS Widgets Network Svg)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     qt_standard_project_setup()
 endif()
-add_library(planner src/algorithms/Plan.cpp)
+add_library(planner src/core/Graph.cpp src/algorithms/Plan.cpp)
 target_include_directories(planner PUBLIC src)
 qt_add_executable(Dazhou MACOSX_BUNDLE WIN32 src/main.cpp src/storage/Store.cpp
-    src/map/Atlas.cpp src/ui/Theme.cpp src/ui/Window.cpp src/ui/Login.cpp src/ui/Planning.cpp src/ui/Manage.cpp)
+    src/map/Atlas.cpp src/ui/Theme.cpp src/ui/Window.cpp src/ui/Login.cpp src/ui/Planning.cpp src/ui/Manage.cpp
+    src/ui/Editing.cpp src/ui/Editor.cpp)
 file(GLOB artwork CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
     resources/icons/*.svg resources/terrain/*.png)
 qt_add_resources(Dazhou files PREFIX "/" FILES data/atlas.json resources/theme.qss ${artwork})

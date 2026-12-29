@@ -3,5 +3,6 @@
   "cmake.buildDirectory": "${workspaceFolder}/build",
   "files.associations": {
     "*.qss": "css"
-  }
+  },
+  "css.validate": false
 }

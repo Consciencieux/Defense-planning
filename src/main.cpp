@@ -1,6 +1,6 @@
 #include "ui/Login.h"
-#include "ui/Window.h"
 #include "ui/Theme.h"
+#include "ui/Window.h"
 
 int main(int argc, char **argv) {
     QApplication app(argc, argv);

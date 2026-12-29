@@ -1,4 +1,5 @@
 #pragma once
+#include "algorithms/Plan.h"
 #include "map/Atlas.h"
 #include <QtWidgets>
 #include <thread>
@@ -9,7 +10,7 @@ class PlanningPage : public QWidget {
     Atlas *atlas;
     QVBoxLayout *railLayout;
     QButtonGroup *taskGroup;
-    QWidget *inputs, *routes, *metrics, *player, *tools, *zoomBar, *hintCard;
+    QWidget *inputs, *metrics, *player, *tools, *zoomBar, *hintCard;
     QComboBox *from, *to;
     Array<bool> candidates;
     QPushButton *cancelSearch, *backToBest;
@@ -34,6 +35,11 @@ class PlanningPage : public QWidget {
     std::jthread worker;
 
     void selectRegion(int index);
+    void bindEditing();
+    void finishRoad(int index);
+    bool editRegion(int row, QPointF location = {});
+    bool editRoad(int row, int first = -1, int second = -1);
+    bool removeMapRecord(int node, int road);
     bool moveRegion(int node, QPointF target);
     void refreshSearch();
     void placeAt(QPointF);
@@ -43,7 +49,8 @@ class PlanningPage : public QWidget {
     void compareSite(int);
 
     int task() const { return taskGroup->checkedId(); }
-    Mode currentMode() const { return task() == 1 ? Network : task() == 2 ? Site : routeMode; }
+    Mode currentMode() const { return task() == 1 ? Network : task() == 2 ? Site
+                                                                          : routeMode; }
     bool connecting() const { return atlas->source >= 0 || atlas->placing; }
     void cancelConnection();
     void routeInputsChanged();
@@ -54,6 +61,7 @@ class PlanningPage : public QWidget {
     void buildRouteInputs(QVBoxLayout *);
     void buildPlayback(QVBoxLayout *);
     void refresh(bool record);
+    void showResult(QString error, bool record);
     void selectRoute(Mode);
     void startSupply();
     void render(int);
@@ -65,7 +73,7 @@ class PlanningPage : public QWidget {
     void resetMap(int removed = -1);
     void resizeEvent(QResizeEvent *) override;
 
-  public:
+public:
     void cancelAction();
     PlanningPage(Store &, QButtonGroup *, QVBoxLayout *, QWidget *);
 };

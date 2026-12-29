@@ -1,14 +1,11 @@
-#include "core/Graph.h"
+#include "algorithms/Plan.h"
 #include "core/MinHeap.h"
-#include <algorithm>
-#include <numeric>
 
-using namespace std;
 namespace {
 constexpr long long INF = 1LL << 60;
 
 // 每次取出距离已确定的顶点，沿前驱链还原此时的最优路径。
-Result shortest(const Graph &g, int s, int t, bool risk) {
+Result shortest(const Graph &g, int s, int t, bool risk, bool replay) {
     Result r;
     Array<long long> d(g.adj.size(), INF);
     Array<Arc> prev(g.adj.size());
@@ -18,16 +15,21 @@ Result shortest(const Graph &g, int s, int t, bool risk) {
     while (!heap.empty()) {
         auto [cost, u] = heap.pop();
         if (cost != d[u]) continue;
-        Array<int> path;
-        for (int i = u; i != s; i = prev[i].to)
-            path.push_back(prev[i].edge);
-        reverse(path.begin(), path.end());
-        r.steps.push_back({u, cost, path});
-        if (u == t) {
-            r.vertex = t;
-            r.value = cost;
-            r.edges = path;
-            break;
+        // 正常查询只在抵达终点时还原路径。
+        if (replay || u == t) {
+            Array<int> path;
+            for (int i = u; i != s; i = prev[i].to)
+                path.push_back(prev[i].edge);
+            for (int i = 0, j = path.size() - 1; i < j; ++i, --j)
+                std::swap(path[i], path[j]);
+            if (u == t) {
+                r.vertex = t;
+                r.value = cost;
+                r.edges = std::move(path);
+                if (replay) r.steps.push_back({u, cost, r.edges});
+                break;
+            }
+            r.steps.push_back({u, cost, std::move(path)});
         }
         for (auto [v, i] : g.adj[u]) {
             auto &e = g.roads[i];
@@ -44,7 +46,8 @@ Result shortest(const Graph &g, int s, int t, bool risk) {
 
 // 已经过的地域不能再走。用广度优先遍历估计剩余补给的上限，抵达终点后不再扩展。
 long long remainingSupply(const Graph &g, int start, int target, Array<bool> seen) {
-    Array<int> queue{start};
+    Array<int> queue;
+    queue.push_back(start);
     seen[start] = true;
     long long total = 0;
     for (int head = 0; head < queue.size(); ++head) {
@@ -63,7 +66,8 @@ long long remainingSupply(const Graph &g, int start, int target, Array<bool> see
 struct SupplySearch {
     const Graph &graph;
     int target;
-    stop_token stop;
+    bool replay;
+    std::stop_token stop;
     Array<bool> used;
     Array<int> path;
     Result best;
@@ -76,7 +80,7 @@ struct SupplySearch {
                 best.vertex = target;
                 best.value = sum;
                 best.edges = path;
-                best.steps.push_back({target, sum, path});
+                if (replay) best.steps.push_back({target, sum, path});
             }
             return;
         }
@@ -96,10 +100,10 @@ struct SupplySearch {
 };
 
 // Kruskal 用并查集判断新边是否成环。
-Result network(const Graph &g) {
+Result network(const Graph &g, bool replay) {
     Result r;
     Array<int> parent(g.adj.size());
-    iota(parent.begin(), parent.end(), 0);
+    for (int i = 0; i < parent.size(); ++i) parent[i] = i;
     MinHeap order;
     for (int i = 0; i < g.roads.size(); ++i) order.push({g.roads[i].length, i});
     auto root = [&](int x) {
@@ -110,14 +114,14 @@ Result network(const Graph &g) {
         return x;
     };
     while (!order.empty()) {
-        int i = order.pop().second;
+        int i = order.pop().index;
         auto e = g.roads[i];
         int a = root(e.a), b = root(e.b);
         if (a == b) continue;
         parent[a] = b;
         r.edges.push_back(i);
         r.value += e.length;
-        r.steps.push_back({e.b, r.value, r.edges});
+        if (replay) r.steps.push_back({e.b, r.value, r.edges});
     }
     if (r.edges.size() + 1 == g.adj.size()) {
         r.vertex = 0;
@@ -168,24 +172,25 @@ Result site(const Graph &g, const Array<int> &candidates) {
                 x = e.a == x ? e.b : e.a;
             }
         }
-        r.steps.push_back({u, total, edges});
         if (r.vertex < 0 || total < r.value) {
             r.vertex = u;
             r.value = total;
             r.edges = edges;
         }
+        r.sites.push_back({u, total, std::move(edges)});
     }
     return r;
 }
 } // namespace
-Result plan(const Graph &g, Mode mode, int s, int t, const Array<int> &candidates, stop_token stop) {
+Result plan(const Graph &g, Mode mode, int s, int t, const Array<int> &candidates,
+            bool replay, std::stop_token stop) {
     if (g.adj.empty()) return {};
-    if (mode == Network) return network(g);
+    if (mode == Network) return network(g, replay);
     if (mode == Site) return site(g, candidates);
     if (mode == Supply) {
-        SupplySearch search{g, t, stop, Array<bool>(g.adj.size()), {}, {}};
+        SupplySearch search{g, t, replay, stop, Array<bool>(g.adj.size()), {}, {}};
         search.visit(s, 0);
         return std::move(search.best);
     }
-    return shortest(g, s, t, mode == Risk);
+    return shortest(g, s, t, mode == Risk, replay);
 }
