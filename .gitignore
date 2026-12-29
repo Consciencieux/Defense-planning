@@ -1,5 +1,39 @@
+# CMake / 构建目录
 /build*/
+/cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+Testing/
+compile_commands.json
+
+# C/C++ 编译、链接及调试产物
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.out
+*.pdb
+*.ilk
+*.dSYM/
+*.app/
+
+# 本地打包产物
+*.zip
+*.tar.gz
+*.7z
+*.rar
+
+# 系统及编辑器
 .DS_Store
+Thumbs.db
+*.swp
 *.user
 .vscode/ipch/
 .vscode/cmake-kits.json

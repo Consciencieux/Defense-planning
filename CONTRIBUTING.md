@@ -2,7 +2,7 @@
 
 ## 开发准备
 
-从 `main` 创建任务分支。依赖安装、源码编译、启动及 IDE 配置见[构建指南](docs/BUILD.md)；通过[仓库结构](docs/STRUCTURE.md)定位源码，[系统设计](docs/ARCHITECTURE.md)记录模块关系、业务能力和算法约束。
+从 `main` 创建任务分支。依赖安装、源码编译、启动及 IDE 配置见[构建指南](docs/BUILD.md)。
 
 ## 验证
 

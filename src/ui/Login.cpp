@@ -1,7 +1,7 @@
 #include "Login.h"
 #include "Workspace.h"
 
-LoginDialog::LoginDialog(Store &store, Store &demo, QWidget *parent) : QDialog(parent), db(store), sample(demo) {
+LoginDialog::LoginDialog(Records &store, Records &demo, QWidget *parent) : QDialog(parent), db(store), sample(demo) {
     setObjectName("loginWindow");
     setWindowTitle("大周防务建设规划系统");
     auto *form = new QVBoxLayout(this);
@@ -56,9 +56,11 @@ LoginDialog::LoginDialog(Store &store, Store &demo, QWidget *parent) : QDialog(p
         role->setFixedHeight(32);
         roles->addWidget(role);
         connect(role, &QPushButton::clicked, this, [this, admin] {
-            sample.account = admin ? "演示管理员" : "演示研究员";
-            sample.admin = admin;
-            sample.save("登录");
+            if (auto reason = sample.loginDemo(admin); !reason.isEmpty()) {
+                error->setText(reason);
+                error->show();
+                return;
+            }
             active = &sample;
             accept();
         });
@@ -67,12 +69,8 @@ LoginDialog::LoginDialog(Store &store, Store &demo, QWidget *parent) : QDialog(p
     id->setFocus();
 }
 
-void LoginDialog::enter(Store &store) {
-    QString reason;
-    if (!store.login(id->text().trimmed(), password->text()))
-        reason = "账号或密码有误，请重新输入。";
-    else
-        reason = store.save("登录");
+void LoginDialog::enter(Records &store) {
+    const QString reason = store.login(id->text().trimmed(), password->text());
     if (!reason.isEmpty()) {
         error->setText(reason);
         error->show();
@@ -84,7 +82,7 @@ void LoginDialog::enter(Store &store) {
     accept();
 }
 
-// 退出角色工作区时清空输入与错误提示，不重建 Store。
+// 退出角色工作区时清空输入与错误提示，不重建 Records。
 void LoginDialog::reset() {
     active = nullptr;
     reveal->setChecked(false);

@@ -16,15 +16,15 @@ class UiTheme : public QObject {
     ThemePalette colors;
     bool darkMode = false;
     UiTheme();
-    void apply(bool);
+    void apply(bool); // 应用指定主题的色板与样式。
     bool eventFilter(QObject *, QEvent *) override;
 
 public:
     static UiTheme &instance();
     const ThemePalette &palette() const { return colors; }
     bool dark() const { return darkMode; }
-    void restore();
-    void setDark(bool);
+    void restore();     // 读取本地设置并恢复主题。
+    void setDark(bool); // 切换主题并保存用户偏好。
     void toggle() { setDark(!darkMode); }
 
 signals:

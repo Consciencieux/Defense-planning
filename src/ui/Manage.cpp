@@ -6,7 +6,7 @@ namespace {
 const QString nouns[]{"研究员", "日志"};
 }
 
-ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidget(parent), db(store), kind(type) {
+ManagementPage::ManagementPage(Records &store, Kind type, QWidget *parent) : QWidget(parent), db(store), kind(type) {
     setObjectName("managementPage");
     setAttribute(Qt::WA_StyledBackground, true);
     auto *outer = new QVBoxLayout(this);
@@ -72,7 +72,7 @@ QHBoxLayout *ManagementPage::buildToolbar() {
         header->addWidget(addButton);
         connect(addButton, &QPushButton::clicked, this, [this] {
             if (!editUser(-1)) return;
-            const int added = db.users.size() - 1;
+            const int added = db.users().size() - 1;
             refreshTable(added);
             if (selectedRecord() != added) {
                 QSignalBlocker block(searchField);
@@ -88,11 +88,10 @@ QHBoxLayout *ManagementPage::buildToolbar() {
 QWidget *ManagementPage::buildTable() {
     content = new QStackedWidget;
     content->setObjectName("managementCard");
-    const QString userColumns[]{"账号", "姓名", "性别", "年龄", "籍贯"};
-    const QString logColumns[]{"时间", "账号", "操作"};
-    const Array<QString> columns = kind == Users ? Array(userColumns) : Array(logColumns);
+    const QStringList columns = kind == Users ? QStringList{"账号", "姓名", "性别", "年龄", "籍贯"}
+                                              : QStringList{"时间", "账号", "操作"};
     table = new QTableWidget(0, columns.size());
-    for (int i = 0; i < columns.size(); ++i) table->setHorizontalHeaderItem(i, new QTableWidgetItem(columns[i]));
+    table->setHorizontalHeaderLabels(columns);
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setSelectionMode(QAbstractItemView::SingleSelection);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -182,7 +181,6 @@ void ManagementPage::refreshTable(int selected) {
     const QSignalBlocker block(table);
     table->setRowCount(0);
     const QString search = searchField->text().trimmed();
-    auto matches = [&](const QString &text) { return text.contains(search, Qt::CaseInsensitive); };
     bool hasRecords = false;
     auto insert = [&](int record, const QString *values) {
         int row = table->rowCount();
@@ -196,11 +194,11 @@ void ManagementPage::refreshTable(int selected) {
         if (record == selected) table->selectRow(row);
     };
     if (kind == Users) {
-        for (int i = 0; i < db.users.size(); ++i) {
-            const auto &u = db.users[i];
-            if (u.admin) continue;
-            hasRecords = true;
-            if (!matches(u.id) && !matches(u.name) && !matches(u.home)) continue;
+        hasRecords = !db.searchUsers().empty();
+        const auto found = db.searchUsers(search);
+        for (int j = 0; j < found.size(); ++j) {
+            int i = found[j];
+            const auto &u = db.users()[i];
             const QString fields[]{u.id, u.name, u.gender, QString::number(u.age), u.home};
             insert(i, fields);
         }
@@ -209,14 +207,13 @@ void ManagementPage::refreshTable(int selected) {
         const QString wanted = accountFilter->currentText();
         accountFilter->clear();
         accountFilter->addItem("全部账号");
-        for (const auto &log : db.logs)
-            if (accountFilter->findText(log.account) < 0) accountFilter->addItem(log.account);
+        accountFilter->addItems(db.logAccounts());
         accountFilter->setCurrentText(wanted);
-        hasRecords = !db.logs.empty();
-        for (int i = 0; i < db.logs.size(); ++i) {
-            const auto &log = db.logs[i];
-            if (accountFilter->currentIndex() > 0 && log.account != accountFilter->currentText()) continue;
-            if (!matches(log.time) && !matches(log.account) && !matches(log.event)) continue;
+        hasRecords = !db.logs().empty();
+        const auto found = db.searchLogs(search, accountFilter->currentIndex() > 0 ? accountFilter->currentText() : QString());
+        for (int j = 0; j < found.size(); ++j) {
+            int i = found[j];
+            const auto &log = db.logs()[i];
             const QString fields[]{log.time, log.account, log.event};
             insert(i, fields);
         }
@@ -232,19 +229,18 @@ void ManagementPage::removeCurrent() {
     if (index < 0) return;
     QString message, name;
     if (kind == Logs) {
-        const auto &log = db.logs[index];
+        const auto &log = db.logs()[index];
         QString event = log.event;
         if (event.size() > 120) event = event.left(119) + "…";
         message = "确定删除这条日志吗？\n\n时间：" + log.time + "\n账号：" + log.account + "\n操作：" + event;
     } else {
-        const auto &user = db.users[index];
+        const auto &user = db.users()[index];
         name = user.name + "（" + user.id + "）";
         message = "确定删除研究员“" + name + "”吗？";
     }
     if (!confirmDelete(this, message)) return;
 
-    const QString error = kind == Logs ? db.removeLog(index)
-                                       : db.removeUser(index, "删除" + nouns[kind] + " " + name);
+    const QString error = kind == Logs ? db.removeLog(index) : db.removeUser(index);
     if (saved(this, error)) {
         refreshTable(-1);
         emit changed();
@@ -255,7 +251,7 @@ void ManagementPage::removeCurrent() {
 bool ManagementPage::editUser(int row) {
     const bool create = row < 0;
     Editor dialog(this, create ? "新增研究员" : "编辑研究员");
-    const auto user = create ? User{} : db.users[row];
+    const auto user = create ? User{} : db.users()[row];
     auto *id = dialog.field("账号", user.id);
     auto *password = dialog.field("密码", {});
     password->setEchoMode(QLineEdit::Password);
@@ -273,8 +269,8 @@ bool ManagementPage::editUser(int row) {
         if (confirm) confirm->setEchoMode(mode);
     });
     auto *name = dialog.field("姓名", user.name);
-    const QString genders[]{"男", "女", "未填写"};
-    const Array<QString> options(genders);
+    QStringList options;
+    for (auto label : {"男", "女", "未填写"}) options.push_back(label);
     auto *gender = dialog.combo("性别", options, create ? 2 : options.indexOf(user.gender));
     auto *age = dialog.number("年龄", user.age, 1, 150);
     auto *home = dialog.field("籍贯", user.home);
@@ -288,25 +284,24 @@ bool ManagementPage::editUser(int row) {
         }
         if (name->text().trimmed().isEmpty()) return dialog.fail(name, "请输入姓名。");
         if (home->text().trimmed().isEmpty()) return dialog.fail(home, "请输入籍贯。");
-        for (int i = 0; i < db.users.size(); ++i)
-            if ((create || i != row) && db.users[i].id == item) return dialog.fail(id, "该账号已存在。");
         User updated = user;
         updated.id = item;
         updated.name = name->text().trimmed();
         updated.home = home->text().trimmed();
         updated.age = age->value();
         updated.gender = gender->currentText();
-        if (!password->text().isEmpty()) Store::setPassword(updated, password->text());
-        if (saved(&dialog, db.saveUser(row, updated, dialog.description(item)))) dialog.accept();
+        const auto result = db.saveUser(row, updated, password->text());
+        if (result.inputError) return dialog.fail(id, result.error);
+        if (saved(&dialog, result.error)) dialog.accept();
     });
     return dialog.exec() == QDialog::Accepted;
 }
 
 // 时间、账号已由日志记录决定，弹窗仅提供操作内容的编辑。
 bool ManagementPage::editLog(int row) {
-    Editor dialog(this, "编辑日志", db.logs[row].time + "  " + db.logs[row].account);
+    Editor dialog(this, "编辑日志", db.logs()[row].time + "  " + db.logs()[row].account);
     auto *event = new QPlainTextEdit;
-    event->setPlainText(db.logs[row].event);
+    event->setPlainText(db.logs()[row].event);
     event->setAccessibleName("操作记录");
     dialog.form->addRow(Ui::label("操作记录", "fieldLabel"), event);
     connect(dialog.save, &QPushButton::clicked, &dialog, [&] {

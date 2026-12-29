@@ -1,9 +1,9 @@
 #include "Window.h"
 #include "Manage.h"
-#include "planning/Planning.h"
 #include "Workspace.h"
+#include "planning/Planning.h"
 
-Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
+Window::Window(Records &db, QWidget *parent) : QDialog(parent) {
     setWindowTitle("大周防务建设规划系统");
     setWindowFlags(Qt::Window);
     resize(1280, 800);
@@ -13,9 +13,9 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
     layout->setSpacing(0);
 
     constexpr int adminRailWidth = 208;
-    const int accountWidth = db.admin ? adminRailWidth - 86 : 180;
+    const int accountWidth = db.isAdmin() ? adminRailWidth - 86 : 180;
     auto *account = Ui::button("", "accountMenu");
-    const QString &displayAccount = db.account;
+    const QString &displayAccount = db.accountName();
     account->setText(account->fontMetrics().elidedText(displayAccount, Qt::ElideMiddle, accountWidth).replace("&", "&&"));
     account->setAccessibleName("账号菜单：" + displayAccount);
     account->setToolTip(displayAccount);
@@ -40,7 +40,7 @@ Window::Window(Store &db, QWidget *parent) : QDialog(parent) {
         menu->popup(account->mapToGlobal(QPoint(0, -menu->sizeHint().height() - 8)));
     });
     // 管理员与研究员工作区分别构建，账号菜单由窗口层统一管理。
-    if (db.admin) {
+    if (db.isAdmin()) {
         auto *rail = new QFrame;
         rail->setObjectName("adminRail");
         rail->setFixedWidth(adminRailWidth);

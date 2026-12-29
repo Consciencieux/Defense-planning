@@ -209,8 +209,9 @@ void PlanningPanel::buildPlayback(QVBoxLayout *side) {
 }
 
 void PlanningPanel::updatePlaybackButton() {
-    const bool comparing = shownMode == Site, open = toggle->isChecked();
-    toggle->setText(open ? "返回结果" : comparing ? "方案对比" : "计算过程");
+    const bool comparing = shownMode == SiteMode, open = toggle->isChecked();
+    toggle->setText(open ? "返回结果" : comparing ? "方案对比"
+                                                  : "计算过程");
     toggle->setIcon(comparing || open ? QIcon() : Ui::lineIcon("play", UiTheme::instance().palette().textMuted));
 }
 
@@ -234,7 +235,7 @@ void PlanningPanel::setCompact(bool compact) { railLayout->setSpacing(compact ? 
 
 void PlanningPanel::showView(Mode mode, bool empty, bool busy, bool canPlayback, bool playing) {
     shownMode = mode;
-    const bool comparing = mode == Site;
+    const bool comparing = mode == SiteMode;
     emptyAction->setVisible(empty);
     inputs->setVisible(!empty && mode <= Supply && !playbackOpen());
     cancelSearch->setVisible(busy);
@@ -269,7 +270,8 @@ void PlanningPanel::resetPlayback() {
 }
 
 void PlanningPanel::setPlaying(bool playing) {
-    play->setText(playing ? "暂停" : shownMode == Site ? "自动切换" : "回放");
+    play->setText(playing ? "暂停" : shownMode == SiteMode ? "自动切换"
+                                                           : "回放");
 }
 
 // 程序更新进度条时阻断信号，避免再次触发当前帧的计算显示。

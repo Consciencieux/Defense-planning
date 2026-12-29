@@ -1,34 +1,18 @@
 #include "Planning.h"
 #include "ui/Workspace.h"
+#include <memory>
 
 namespace {
 const QString units[]{" 里", "", " 份", " 里", " 里"};
 const QString methods[]{"Dijkstra", "Dijkstra", "回溯搜索", "Kruskal"};
-Array<int> bestSites(const Result &result) {
-    Array<int> winners;
-    for (const auto &site : result.sites)
-        if (site.value == result.value) winners.push_back(site.vertex);
-    return winners;
+QList<int> displayNodes(const SeqList<int> &nodes) {
+    QList<int> list;
+    for (int i = 0; i < nodes.size(); ++i) list.append(nodes[i]);
+    return list;
 }
-struct Totals {
-    long long length = 0, risk = 0, supply = 0;
-};
-Totals totals(const Graph &g, int node, const Array<int> &edges) {
-    Totals t;
-    t.supply = g.regions[node].supply;
-    for (int e : edges) {
-        auto road = g.roads[e];
-        node = road.a == node ? road.b : road.a;
-        t.length += road.length;
-        t.risk += road.risk;
-        t.supply += g.regions[node].supply;
-    }
-    return t;
-}
-
 } // namespace
 
-PlanningPage::PlanningPage(Store &store, QWidget *parent)
+PlanningPage::PlanningPage(Records &store, QWidget *parent)
     : QWidget(parent), db(store), map(new PlanningMap(store, this)), atlas(map->view()), panel(new PlanningPanel(this)) {
     auto *layout = new QGridLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
@@ -50,7 +34,7 @@ PlanningPage::PlanningPage(Store &store, QWidget *parent)
     connect(panel, &PlanningPanel::endpointsChanged, this, &PlanningPage::routeInputsChanged);
     connect(panel, &PlanningPanel::routeChanged, this, &PlanningPage::selectRoute);
     connect(panel, &PlanningPanel::addRegionRequested, this, [this] {
-        if (editRegion(-1, Atlas::layoutBounds().center())) resetMap();
+        editRegion(-1, Atlas::layoutBounds().center());
     });
     connect(panel, &PlanningPanel::cancelRequested, this, &PlanningPage::cancelAction);
     connect(panel, &PlanningPanel::playbackToggled, this, [this](bool open) {
@@ -66,7 +50,8 @@ PlanningPage::PlanningPage(Store &store, QWidget *parent)
         step();
     });
     connect(panel, &PlanningPanel::playRequested, this, [this] {
-        if (timer.isActive()) pause();
+        if (timer.isActive())
+            pause();
         else {
             if (panel->lastFrame()) render(0);
             timer.start(1050);
@@ -89,7 +74,7 @@ void PlanningPage::resizeEvent(QResizeEvent *) {
 void PlanningPage::locateSearchResult(int index, bool road) {
     atlas->clearPreview();
     if (road) {
-        if (index < 0 || index >= db.graph.roads.size()) return;
+        if (index < 0 || index >= atlas->roads().size()) return;
         atlas->locateRoad(index);
     } else {
         atlas->locate(index);
@@ -103,9 +88,8 @@ void PlanningPage::selectRegion(int index) {
     if (panel->playbackOpen()) return;
     if (task() == PlanningTask::Sites) {
         candidates[index] = !candidates[index];
-        answers[Site] = {};
         refresh(true);
-    } else if (task() == PlanningTask::Roads && answers[Network].disconnected.contains(index)) {
+    } else if (task() == PlanningTask::Roads && network.disconnected.search(index) >= 0) {
         connectFrom(index);
     } else {
         atlas->previewRegion(index);
@@ -120,7 +104,7 @@ void PlanningPage::selectRegion(int index) {
         connect(menu, &QMenu::aboutToHide, this, [this] {
             atlas->previewRegion(-1);
         });
-        menu->popup(atlas->viewport()->mapToGlobal(atlas->mapFromScene(db.positions[index])));
+        menu->popup(atlas->viewport()->mapToGlobal(atlas->mapFromScene(db.position(index))));
     }
 }
 
@@ -140,44 +124,42 @@ void PlanningPage::step() {
 void PlanningPage::refresh(bool record) {
     worker.request_stop();
     busy = false;
+    route = {};
+    network = {};
+    camp = {};
     pause();
     panel->resetPlayback();
     atlas->setDisconnected({});
     const Mode mode = currentMode();
-    const bool empty = db.positions.empty();
+    const bool empty = (db.graph().vertexCount() == 0);
     const int start = task() == PlanningTask::Routes ? panel->startIndex() : -1;
     const int end = task() == PlanningTask::Routes ? panel->endIndex() : -1;
-    Array<int> selected;
-    if (!empty && mode == Site)
+    SeqList<int> selected;
+    if (!empty && mode == SiteMode)
         for (int i = 0; i < candidates.size(); ++i)
-            if (candidates[i]) selected.push_back(i);
-    atlas->setSelection(start, end, selected);
+            if (candidates[i]) selected.append(i);
+    atlas->setSelection(start, end, displayNodes(selected));
     panel->showError({});
     if (empty) return render(-1);
 
     QString error;
-    if (mode == Site) {
-        if (selected.size() >= 2 && answers[Site].vertex < 0) {
-            answers[Site] = plan(db.graph, Site, 0, 0, selected);
-            if (answers[Site].vertex < 0) error = "候选地之间不可达，请检查道路连接。";
+    if (mode == SiteMode) {
+        if (db.validSiteInput(selected)) {
+            camp = floyd(db.graph(), selected);
+            if (camp.winners.empty()) error = "候选地之间不可达，请检查道路连接。";
         }
     } else if (mode == Network) {
-        if (answers[Network].vertex >= 0) {
-            record = false;
-        } else {
-            answers[Network] = plan(db.graph, Network, 0, 0, {}, db.demo);
-            atlas->setDisconnected(answers[Network].disconnected);
-        }
-        if (answers[Network].vertex < 0) error = "路网未连通，点选红色地域添加道路。";
+        network = kruskal(db.graph(), db.demo);
+        atlas->setDisconnected(displayNodes(network.disconnected));
+        record = record && !networkShown;
+        if (!network.connected) error = "路网未连通，点选红色地域添加道路。";
     } else if (start < 0 || end < 0) {
-        clearRoutes();
-        render(-1);
-        return;
-    } else if (start == end) {
+        return render(-1);
+    } else if (!db.validRouteInput(start, end)) {
         error = "起点和终点不能相同。";
-    } else if (answers[mode].vertex < 0) {
+    } else {
         if (mode == Supply) return startSupply(record);
-        answers[mode] = plan(db.graph, mode, start, end, {}, db.demo);
+        route = dijkstra(db.graph(), start, end, mode == Risk, db.demo);
     }
     showResult(error, record);
 }
@@ -185,7 +167,7 @@ void PlanningPage::refresh(bool record) {
 // 统一处理有效结果、错误反馈及是否写入操作日志。
 void PlanningPage::showResult(QString error, bool record) {
     const auto mode = currentMode();
-    const bool valid = answers[mode].vertex >= 0;
+    const bool valid = hasResult();
     if (!valid && error.isEmpty() && mode <= Supply)
         error = "起点与终点不连通。";
     panel->showError(error);
@@ -207,18 +189,31 @@ void PlanningPage::selectRoute(Mode desired) {
 void PlanningPage::startSupply(bool record) {
     busy = true;
     render(-1);
-    // 搜索只读路网副本。切换条件后，即使旧结果已排队，也要丢弃。
-    worker = std::jthread([this, record, graph = db.graph, replay = db.demo, start = panel->startIndex(), end = panel->endIndex()](std::stop_token stop) {
-        Result result = plan(graph, Supply, start, end, {}, replay, stop);
-        QMetaObject::invokeMethod(this, [this, stop, record, result = std::move(result)]() mutable {
+    // 将本次查询的邻接表交给后台线程，取消后丢弃已排队的结果。
+    auto snapshot = std::make_unique<Graph>();
+    for (int i = 0; i < db.graph().vertexCount(); ++i)
+        snapshot->insertVertex(db.graph().region(i));
+    const auto roads = db.roadsInOrder();
+    for (int i = 0; i < roads.size(); ++i)
+        snapshot->insertEdge(roads[i]);
+    worker = std::jthread([this, record, graph = std::move(snapshot), replay = db.demo,
+                           start = panel->startIndex(), end = panel->endIndex()](std::stop_token stop) {
+        auto answer = maxSupply(*graph, start, end, replay, stop);
+        QMetaObject::invokeMethod(this, [this, stop, record, answer] {
             if (stop.stop_requested()) return;
             busy = false;
-            answers[Supply] = std::move(result);
+            route = answer;
             showResult({}, record); }, Qt::QueuedConnection);
     });
 }
 
-QString PlanningPage::siteNames(const Array<int> &sites) const {
+bool PlanningPage::hasResult() const {
+    if (currentMode() == SiteMode) return !camp.winners.empty();
+    if (currentMode() == Network) return network.connected;
+    return !route.best.vertices.empty();
+}
+
+QString PlanningPage::siteNames(const QList<int> &sites) const {
     QStringList names;
     for (int node : sites) names << db.name(node);
     return names.join("、");
@@ -227,17 +222,16 @@ QString PlanningPage::siteNames(const Array<int> &sites) const {
 // 负数表示最终结果；选址逐项比较候选方案，其余任务展示计算步骤。
 void PlanningPage::render(int frame) {
     const Mode mode = currentMode();
-    auto &result = answers[mode];
-    const auto &frames = mode == Site ? result.sites : result.steps;
-    const bool valid = result.vertex >= 0, final = frame < 0;
+    const int frames = mode == SiteMode ? camp.sites.size() : mode == Network ? network.steps.size()
+                                                                              : route.steps.size();
+    const bool valid = hasResult(), final = frame < 0;
     panel->clearResult();
-    const bool comparing = mode == Site;
-    panel->showView(mode, db.positions.empty(), busy, valid && !frames.empty() && (db.demo || comparing), timer.isActive());
+    panel->showView(mode, db.graph().vertexCount() == 0, busy, valid && frames > 0, timer.isActive());
     if (!valid) {
         atlas->showPlan({});
         if (busy) {
             panel->showNotice("正在计算…");
-        } else if (mode == Site && !db.positions.empty()) {
+        } else if (mode == SiteMode && db.graph().vertexCount() > 0) {
             int count = 0;
             for (bool selected : candidates)
                 if (selected) ++count;
@@ -245,71 +239,86 @@ void PlanningPage::render(int frame) {
         }
         return;
     }
-    const auto &edges = final ? result.edges : frames[frame].edges;
-    const int vertex = final ? result.vertex : frames[frame].vertex;
-    const auto cost = final ? result.value : frames[frame].value;
-    Array<int> winners;
-    if (comparing) winners = final ? bestSites(result) : Array<int>(1, vertex);
-    const QString names = comparing ? siteNames(winners) : QString();
-    const bool tied = winners.size() > 1;
-    atlas->showPlan(edges, !final && mode <= Supply ? vertex : -1, std::move(winners));
     if (!final) {
-        panel->showFrame(frame, frames.size(), comparing
-            ? QString("方案 %1 / %2").arg(frame + 1).arg(frames.size())
-            : QString("%1（第 %2 步，共 %3 步）").arg(methods[mode]).arg(frame + 1).arg(frames.size()));
+        panel->showFrame(frame, frames, mode == SiteMode ? QString("方案 %1 / %2").arg(frame + 1).arg(frames) : QString("%1（第 %2 步，共 %3 步）").arg(methods[mode]).arg(frame + 1).arg(frames));
     }
+    QList<int> edges;
     if (mode <= Supply) {
+        const Path &path = final ? route.best : route.steps[frame];
+        const auto &vertices = path.vertices;
+        int vertex = vertices[vertices.size() - 1];
+        const auto totals = db.pathMetrics(vertices);
+        for (int i = 1; i < vertices.size(); ++i) {
+            int row = atlas->roadIndex(vertices[i - 1], vertices[i]);
+            edges.append(row);
+        }
+        atlas->showPlan(edges, final ? -1 : vertex);
         if (!final && mode != Supply) {
             panel->showMetrics({{"当前地域", db.name(vertex)},
-                         {mode == Distance ? "累计里程" : "累计危险值", QString::number(cost) + units[mode]}});
+                                {mode == Distance ? "累计里程" : "累计危险值", QString::number(path.value) + units[mode]}});
         } else {
-            const auto t = totals(db.graph, panel->startIndex(), edges);
-            panel->showMetrics({{"里程", QString::number(t.length) + " 里"},
-                         {"危险值", QString::number(t.risk)},
-                         {"补给", QString::number(t.supply) + " 份"}});
+            panel->showMetrics({{"里程", QString::number(totals.length) + " 里"},
+                                {"危险值", QString::number(totals.risk)},
+                                {"补给", QString::number(totals.supply) + " 份"}});
         }
     } else if (mode == Network) {
-        panel->showMetrics({{final ? "建设总里程" : "累计里程", QString::number(cost) + " 里"},
-                     {final ? "道路数" : "已选道路", QString::number(edges.size()) + " 条"}});
+        const SpanningTree &tree = final ? network.tree : network.steps[frame];
+        for (int i = 0; i < tree.edges.size(); ++i) {
+            const Road &r = tree.edges[i];
+            edges.append(atlas->roadIndex(r.a, r.b));
+        }
+        atlas->showPlan(edges);
+        panel->showMetrics({{final ? "建设总里程" : "累计里程", QString::number(tree.length) + " 里"},
+                            {final ? "道路数" : "已选道路", QString::number(edges.size()) + " 条"}});
     } else {
-        panel->showMetrics({{final ? (tied ? "并列推荐营址" : "推荐营址") : "候选地", names},
-                     {"距离总和", QString::number(cost) + " 里"}});
+        const auto winners = final ? displayNodes(camp.winners) : QList<int>{camp.sites[frame].vertex};
+        const long long cost = final ? camp.minimum : camp.sites[frame].sum;
+        if (winners.size() == 1) {
+            for (int i = 0; i < camp.sites.size(); ++i) {
+                const auto path = camp.path(winners[0], camp.sites[i].vertex);
+                for (int j = 1; j < path.size(); ++j) {
+                    int row = atlas->roadIndex(path[j - 1], path[j]);
+                    if (!edges.contains(row)) edges.append(row);
+                }
+            }
+        }
+        atlas->showPlan(edges, -1, winners);
+        panel->showMetrics({{final ? (winners.size() > 1 ? "并列推荐营址" : "推荐营址") : "候选地", siteNames(winners)},
+                            {"距离总和", QString::number(cost) + " 里"}});
     }
 }
 
 void PlanningPage::logResult() {
     const Mode mode = currentMode();
-    const auto &result = answers[mode];
-    const QString objective = mode <= Supply ? panel->routeLabel(mode) : mode == Network ? "建设总里程" : "距离总和";
-    QString event = objective + " " + QString::number(result.value) + units[mode];
-    if (mode <= Supply) event = panel->startText() + " → " + panel->endText() + "：" + event;
-    else if (mode == Site) event = "推荐营址：" + siteNames(bestSites(result)) + "，" + event;
-    if (auto error = db.save(event); !error.isEmpty()) QMessageBox::warning(this, "保存失败", error);
+    QString error;
+    if (mode <= Supply)
+        error = db.recordRoute(mode, panel->startIndex(), panel->endIndex(), route.best.value);
+    else if (mode == Network) {
+        error = db.recordNetwork(network.tree.length);
+        networkShown = error.isEmpty();
+    } else
+        error = db.recordSites(camp.winners, camp.minimum);
+    if (!error.isEmpty()) QMessageBox::warning(this, "保存失败", error);
 }
 
 // 数据结构变化后更新搜索索引与下拉选项，清理旧下标对应的结果和移动记录。
 void PlanningPage::resetMap(int removed) {
     cancelConnection();
+    atlas->refreshRoads();
     map->refreshSearch();
     moves.clear();
     cursor = 0;
-    for (auto &answer : answers) answer = {};
+    networkShown = false;
     if (removed >= 0) candidates.removeAt(removed);
-    while (candidates.size() < db.positions.size())
+    while (candidates.size() < db.graph().vertexCount())
         candidates.push_back(false);
     QStringList names;
-    for (int i = 0; i < db.positions.size(); ++i) names << db.name(i);
+    for (int i = 0; i < db.graph().vertexCount(); ++i) names << db.name(i);
     panel->refreshRegions(names, removed);
     refresh(false);
 }
 
-// 起终点变化只使三种路径查询的缓存失效。
-void PlanningPage::clearRoutes() {
-    answers[Distance] = answers[Risk] = answers[Supply] = {};
-}
-
 void PlanningPage::routeInputsChanged() {
-    clearRoutes();
     cancelConnection();
     if (panel->startIndex() >= 0 && panel->endIndex() >= 0 &&
         panel->startIndex() != panel->endIndex()) map->followIfAutomatic(currentMode());
@@ -335,7 +344,7 @@ void PlanningPage::cancelAction() {
 }
 
 void PlanningPage::compareSite(int node) {
-    const auto &sites = answers[Site].sites;
+    const auto &sites = camp.sites;
     for (int i = 0; i < sites.size(); ++i) {
         if (sites[i].vertex != node) continue;
         panel->setPlaybackOpen(true);

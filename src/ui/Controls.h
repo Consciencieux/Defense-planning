@@ -24,7 +24,7 @@ inline QFrame *hairline() {
     return line;
 }
 
-inline void focusSearch(QWidget *scope, QLineEdit *field) {
+inline void focusSearch(QWidget *scope, QLineEdit *field) { // 绑定查找快捷键，聚焦并选中搜索文字。
     auto *shortcut = new QShortcut(QKeySequence::Find, scope);
     QObject::connect(shortcut, &QShortcut::activated, field, [field] {
         field->setFocus();
