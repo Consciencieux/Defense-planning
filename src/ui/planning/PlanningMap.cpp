@@ -1,5 +1,5 @@
 #include "PlanningMap.h"
-#include "Workspace.h"
+#include "ui/Workspace.h"
 #include <iterator>
 
 PlanningMap::PlanningMap(Store &store, QWidget *parent) : QWidget(parent), db(store) {
@@ -50,8 +50,7 @@ PlanningMap::PlanningMap(Store &store, QWidget *parent) : QWidget(parent), db(st
 void PlanningMap::setLayer(int layer) {
     layerOptions[layer]->setChecked(true);
     mapDisplay->setText(layerOptions[layer]->text());
-    atlas->layer = layer;
-    atlas->viewport()->update();
+    atlas->setLayer(layer);
 }
 
 void PlanningMap::follow(Mode mode) {

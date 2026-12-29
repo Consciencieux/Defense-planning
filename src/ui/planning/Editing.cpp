@@ -1,4 +1,4 @@
-#include "Editor.h"
+#include "ui/Editor.h"
 #include "Planning.h"
 
 bool PlanningPage::editRegion(int row, QPointF location) {
@@ -67,7 +67,7 @@ void PlanningPage::bindEditing() {
 }
 
 void PlanningPage::finishRoad(int index) {
-    int source = atlas->source;
+    int source = atlas->connectionSource();
     if (source == index) return setMapHint("请选择另一个地域");
     if (db.graph.findRoad(source, index) >= 0) return setMapHint("两地已有道路，请选择其他地域");
     cancelConnection();
@@ -80,11 +80,8 @@ void PlanningPage::setMapHint(const QString &text) {
 
 void PlanningPage::cancelConnection() {
     moving = -1;
-    atlas->placing = false;
-    atlas->viewport()->unsetCursor();
-    atlas->source = -1;
+    atlas->cancelEdit();
     setMapHint("");
-    atlas->viewport()->update();
 }
 
 void PlanningPage::mapMenu(int node, int road, QPointF point, QPoint global) {
@@ -126,16 +123,14 @@ void PlanningPage::mapMenu(int node, int road, QPointF point, QPoint global) {
 
 void PlanningPage::connectFrom(int node) {
     cancelConnection();
-    atlas->source = node;
+    atlas->beginConnection(node);
     setMapHint("");
-    atlas->viewport()->update();
 }
 
 void PlanningPage::beginPlace(int node) {
     cancelConnection();
     moving = node;
-    atlas->placing = true;
-    atlas->viewport()->setCursor(Qt::CrossCursor);
+    atlas->beginPlacement();
     setMapHint(node >= 0 ? "选择新位置" : "在地图上选点");
 }
 

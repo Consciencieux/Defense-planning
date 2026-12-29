@@ -1,6 +1,6 @@
 #include "Window.h"
 #include "Manage.h"
-#include "Planning.h"
+#include "planning/Planning.h"
 #include "Workspace.h"
 
 Window::Window(Store &db, QWidget *parent) : QDialog(parent) {

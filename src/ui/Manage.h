@@ -18,6 +18,9 @@ class ManagementPage : public QWidget {
     bool editUser(int row);
     bool editLog(int row);
 
+    QHBoxLayout *buildToolbar();
+    QWidget *buildTable();
+    void bindActions();
     void refreshTable(int selected);
     int selectedRecord() const;
     void updateActions();

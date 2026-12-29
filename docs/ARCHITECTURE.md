@@ -6,7 +6,7 @@
 - `algorithms`：Plan 定义图算法接口、计算结果和回放记录，与 Qt 界面无关。
 - `storage`：数据读取、密码校验和保存。单条编辑只备份原记录；删除地域时备份图和原坐标。写入失败时恢复原数据并撤回本次新增的日志。
 - `ui`：Window 负责角色工作区和账号菜单，Login 负责登录；Planning 负责规划状态、计算调度和结果协调，PlanningPanel 负责任务栏控件与结果展示，PlanningMap 负责地图工具、搜索和图层，Editing 负责地图编辑。Manage 负责账号与日志管理，Editor 提供共用表单控件，Theme 负责主题。
-- `map`：绘制地图与结果、缩放、定位和点击检测。绘图与点击检测使用同一道路曲线。
+- `map`：Atlas 管理视图、定位、点击检测和地图显示状态；AtlasRender 按道路、地域与道路标注绘制每帧，计算输入由 Planning 与 PlanningPanel 管理。绘图与点击检测使用同一道路曲线。
 
 ## 界面设计
 

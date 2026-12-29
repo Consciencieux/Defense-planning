@@ -30,7 +30,7 @@ class PlanningPage : public QWidget {
     Mode currentMode() const {
         return task() == PlanningTask::Roads ? Network : task() == PlanningTask::Sites ? Site : routeMode;
     }
-    bool connecting() const { return atlas->source >= 0 || atlas->placing; }
+    bool connecting() const { return atlas->editing(); }
     void selectRegion(int index);
     void locateSearchResult(int index, bool road);
     void bindEditing();

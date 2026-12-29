@@ -14,6 +14,14 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
     outer->setSpacing(0);
     outer->addWidget(Ui::label(kind == Users ? "研究员" : "使用日志", "panelTitle"));
     outer->addSpacing(14);
+    outer->addLayout(buildToolbar());
+    outer->addSpacing(16);
+    outer->addWidget(buildTable(), 1);
+    bindActions();
+    refresh();
+}
+
+QHBoxLayout *ManagementPage::buildToolbar() {
     auto *header = new QHBoxLayout;
     header->setSpacing(8);
     searchField = new QLineEdit;
@@ -74,9 +82,10 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
             emit changed();
         });
     }
-    outer->addLayout(header);
-    outer->addSpacing(16);
+    return header;
+}
 
+QWidget *ManagementPage::buildTable() {
     content = new QStackedWidget;
     content->setObjectName("managementCard");
     const QString userColumns[]{"账号", "姓名", "性别", "年龄", "籍贯"};
@@ -107,7 +116,6 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
     emptyTitle->setAlignment(Qt::AlignCenter);
     emptyLayout->addWidget(emptyTitle);
     content->addWidget(empty);
-    outer->addWidget(content, 1);
 
     auto *headerView = table->horizontalHeader();
     headerView->setFixedHeight(36);
@@ -121,6 +129,10 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
         table->setColumnWidth(1, 140);
     }
     headerView->setDefaultAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    return content;
+}
+
+void ManagementPage::bindActions() {
     table->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(table, &QWidget::customContextMenuRequested, this, [this](QPoint point) {
         auto *item = table->itemAt(point);
@@ -135,18 +147,17 @@ ManagementPage::ManagementPage(Store &store, Kind type, QWidget *parent) : QWidg
     connect(editButton, &QPushButton::clicked, this, [this] {
         const int index = selectedRecord();
         if (index >= 0 && (kind == Users ? editUser(index) : editLog(index))) {
-            refresh();
+            refreshTable(index);
             emit changed();
         }
     });
     connect(table, &QTableWidget::cellDoubleClicked, editButton, &QPushButton::click);
     connect(removeButton, &QPushButton::clicked, this, &ManagementPage::removeCurrent);
     connect(table, &QTableWidget::itemSelectionChanged, this, &ManagementPage::updateActions);
-    connect(searchField, &QLineEdit::textChanged, this, &ManagementPage::refresh);
+    auto refilter = [this] { refreshTable(selectedRecord()); };
+    connect(searchField, &QLineEdit::textChanged, this, refilter);
     if (kind == Logs)
-        connect(accountFilter, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
-                &ManagementPage::refresh);
-    refresh();
+        connect(accountFilter, QOverload<int>::of(&QComboBox::currentIndexChanged), this, refilter);
 }
 
 int ManagementPage::selectedRecord() const {
@@ -161,7 +172,7 @@ void ManagementPage::updateActions() {
 }
 
 void ManagementPage::refresh() {
-    refreshTable(selectedRecord());
+    refreshTable(-1);
 }
 
 void ManagementPage::refreshTable(int selected) {

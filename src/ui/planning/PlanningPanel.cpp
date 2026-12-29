@@ -1,5 +1,5 @@
 #include "PlanningPanel.h"
-#include "Workspace.h"
+#include "ui/Workspace.h"
 
 namespace {
 class EndpointRail : public QWidget {
